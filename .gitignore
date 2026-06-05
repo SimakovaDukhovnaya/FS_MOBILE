@@ -1,0 +1,15 @@
+node_modules/
+.env
+*.log
+.DS_Store
+
+# Отчёты и артефакты прогона
+screenshots/*
+!screenshots/.gitkeep
+logs/
+allure-results/
+allure-report/
+
+# APK не коммитим по умолчанию (положите файл локально в artifacts/)
+artifacts/*.apk
+artifacts/*.aab
