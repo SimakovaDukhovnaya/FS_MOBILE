@@ -137,3 +137,67 @@ export async function swipeInElement(driver, element, options = {}) {
 
   return { x: xPos, yStart, yEnd };
 }
+
+/**
+ * Горизонтальный свайп (карусель сторис и т.п.).
+ *
+ * @param {import('webdriverio').Browser} driver
+ * @param {{ startX?: number, endX?: number, y?: number, duration?: number }} [options]
+ */
+export async function swipeHorizontal(driver, options = {}) {
+  const { startX = 0.75, endX = 0.25, y = 0.14, duration = 650 } = options;
+  const { width, height } = await driver.getWindowRect();
+  const yPos = Math.round(height * y);
+  const xStart = Math.round(width * startX);
+  const xEnd = Math.round(width * endX);
+
+  await driver.performActions([
+    {
+      type: 'pointer',
+      id: 'finger1',
+      parameters: { pointerType: 'touch' },
+      actions: [
+        { type: 'pointerMove', duration: 0, x: xStart, y: yPos },
+        { type: 'pointerDown', button: 0 },
+        { type: 'pause', duration: 120 },
+        { type: 'pointerMove', duration, x: xEnd, y: yPos },
+        { type: 'pointerUp', button: 0 },
+      ],
+    },
+  ]);
+  await driver.releaseActions();
+
+  return { xStart, xEnd, y: yPos, width, height };
+}
+
+/**
+ * Свайп вниз (закрытие сторис, модалок).
+ *
+ * @param {import('webdriverio').Browser} driver
+ * @param {{ startY?: number, endY?: number, x?: number, duration?: number }} [options]
+ */
+export async function swipeDown(driver, options = {}) {
+  const { startY = 0.35, endY = 0.88, x = 0.5, duration = 650 } = options;
+  const { width, height } = await driver.getWindowRect();
+  const xPos = Math.round(width * x);
+  const yStart = Math.round(height * startY);
+  const yEnd = Math.round(height * endY);
+
+  await driver.performActions([
+    {
+      type: 'pointer',
+      id: 'finger1',
+      parameters: { pointerType: 'touch' },
+      actions: [
+        { type: 'pointerMove', duration: 0, x: xPos, y: yStart },
+        { type: 'pointerDown', button: 0 },
+        { type: 'pause', duration: 120 },
+        { type: 'pointerMove', duration, x: xPos, y: yEnd },
+        { type: 'pointerUp', button: 0 },
+      ],
+    },
+  ]);
+  await driver.releaseActions();
+
+  return { x: xPos, yStart, yEnd, width, height };
+}

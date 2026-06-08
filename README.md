@@ -121,6 +121,7 @@ Appium стартует автоматически через `@wdio/appium-serv
 | `npm run test:auth` | `tests/auth/auth-profile.spec.js` | Вход в профиль по email/паролю |
 | `npm run test:search:guest` | `tests/search/search-results-guest.spec.js` | **Заготовка:** выдача без авторизации |
 | `npm run test:search:auth` | `tests/search/search-results-auth.spec.js` | **Заготовка:** выдача после авторизации |
+| `npm run test:stories` | `tests/stories/stories-carousel.spec.js` | **TC-2897:** сторис на главном экране |
 | `npm test` | все из `config/wdio.conf.js` | Полный прогон |
 
 `tests/booking/booking-happy-path.spec.js` — шаблон бронирования, пока `describe.skip`.
@@ -194,6 +195,7 @@ TELEGRAM_SEND_PHOTOS=true
 | `npm run test:auth` | Авторизация в профиле |
 | `npm run test:search:guest` | Выдача без авторизации |
 | `npm run test:search:auth` | Выдача с авторизацией |
+| `npm run test:stories` | TC-2897: сторис (карусель, открытие, лайки) |
 | `npm run test:ui` | UI-режим на эмуляторе (smoke по умолчанию) |
 | `npm run test:ui:smoke` | UI-режим, только smoke |
 | `npm run setup:android` | Установка SDK и AVD |

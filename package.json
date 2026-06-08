@@ -10,6 +10,7 @@
     "test:auth": "bash -c 'source scripts/android-env.sh && wdio run config/wdio.conf.js --spec ./tests/auth/auth-profile.spec.js'",
     "test:search:guest": "bash -c 'source scripts/android-env.sh && wdio run config/wdio.conf.js --spec ./tests/search/search-results-guest.spec.js'",
     "test:search:auth": "bash -c 'source scripts/android-env.sh && wdio run config/wdio.conf.js --spec ./tests/search/search-results-auth.spec.js'",
+    "test:stories": "bash -c 'source scripts/android-env.sh && wdio run config/wdio.conf.js --spec ./tests/stories/stories-carousel.spec.js'",
     "test:ui": "bash scripts/run-ui.sh",
     "test:ui:smoke": "bash scripts/run-ui.sh ./tests/smoke/app-launch.spec.js",
     "setup:android": "bash scripts/setup-android.sh",
