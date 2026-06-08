@@ -13,6 +13,7 @@ import {
   LocaleScreen,
   OnboardingScreen,
   PassengersScreen,
+  SearchResultsScreen,
   ToursScreen,
 } from '../../page-objects/index.js';
 
@@ -28,6 +29,7 @@ describe('Smoke: запуск приложения', () => {
     const duration = new DurationScreen();
     const passengers = new PassengersScreen();
     const childAge = new ChildAgeScreen();
+    const searchResults = new SearchResultsScreen();
 
     /** @type {Date | undefined} */
     let selectedDate;
@@ -225,6 +227,57 @@ describe('Smoke: запуск приложения', () => {
       const applyAge1Tap = await childAge.tapApply();
       check('«Применить» после выбора 1 года', () => {
         expect(applyAge1Tap).toBeTruthy();
+      });
+
+      await passengers.waitForLoaded();
+      const passengersAfterSecondChild = await passengers.isLoaded();
+      check('модалка «Кто едет?» после второго ребёнка', () => {
+        expect(passengersAfterSecondChild).toBe(true);
+      });
+    });
+
+    await step('Пассажиры: «Применить» — возврат на экран поиска', async () => {
+      await uiPause(browser, '«Применить» в модалке пассажиров');
+      const applyPassengersTap = await passengers.tapApply();
+      check('тап «Применить» — закрыть модалку пассажиров', () => {
+        expect(applyPassengersTap).toBeTruthy();
+      });
+
+      await passengers.waitForDismissed();
+
+      await tours.waitForLoaded();
+      const toursLoaded = await tours.isLoaded();
+      check('экран «Туры» загружен', () => {
+        expect(toursLoaded).toBe(true);
+      });
+
+      const searchFormVisible = await tours.isSearchFormVisible();
+      check('форма поиска: поля даты и туристов на месте', () => {
+        expect(searchFormVisible).toBe(true);
+      });
+
+      const hasChildren = await tours.hasChildrenInPassengersField();
+      check('в поле туристов отображаются дети', () => {
+        expect(hasChildren).toBe(true);
+      });
+
+      const hasMonth = await tours.hasDateWithMonth(getMonthShort(selectedDate));
+      check('выбранная дата сохранилась на форме', () => {
+        expect(hasMonth).toBe(true);
+      });
+    });
+
+    await step('Форма поиска: «Найти» — выдача', async () => {
+      await uiPause(browser, 'на той же форме (дата, туристы) — «Найти»');
+      const findTap = await tours.tapFind();
+      check('тап «Найти»', () => {
+        expect(findTap).toBeTruthy();
+      });
+
+      await searchResults.waitForResultsLoaded(90000);
+      const resultsLoaded = await searchResults.isLoaded();
+      check('экран выдачи открыт', () => {
+        expect(resultsLoaded).toBe(true);
       });
     });
   });

@@ -7,4 +7,5 @@ export { CalendarScreen } from './screens/calendar.screen.js';
 export { DurationScreen } from './screens/duration.screen.js';
 export { PassengersScreen } from './screens/passengers.screen.js';
 export { ChildAgeScreen } from './screens/child-age.screen.js';
+export { SearchResultsScreen } from './screens/search-results.screen.js';
 export { BookingScreen } from './screens/booking.screen.js';

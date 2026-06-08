@@ -12,7 +12,8 @@
     "setup:android": "bash scripts/setup-android.sh",
     "emulator": "bash scripts/start-emulator.sh",
     "appium": "appium",
-    "appium:doctor": "appium driver doctor uiautomator2"
+    "appium:doctor": "appium driver doctor uiautomator2",
+    "telegram:test": "node scripts/telegram-test.js"
   },
   "devDependencies": {
     "@wdio/appium-service": "^9.12.0",

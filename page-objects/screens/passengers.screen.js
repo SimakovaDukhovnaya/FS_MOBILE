@@ -12,6 +12,8 @@ export class PassengersScreen extends BaseScreen {
       minusAdults: '~minusAdults',
       addByText: 'android=new UiSelector().text("Добавить")',
       addByTextContains: 'android=new UiSelector().textContains("Добавить")',
+      applyButton: '~applyPeopleButton',
+      applyByText: 'android=new UiSelector().text("Применить")',
     };
   }
 
@@ -59,5 +61,24 @@ export class PassengersScreen extends BaseScreen {
   /** @deprecated используйте tapAddChild */
   async tapAdd() {
     return this.tapAddChild();
+  }
+
+  /** «Применить» — закрывает модалку и возвращает на экран поиска. */
+  async tapApply() {
+    const selector = await this.clickFirstAvailable(
+      [this.elements.applyButton, this.elements.applyByText],
+      10000
+    );
+    await this.driver.pause(1500);
+    console.log(`[passengers] нажали «Применить»: ${selector}`);
+    return selector;
+  }
+
+  /**
+   * @param {number} [timeout]
+   */
+  async waitForDismissed(timeout = 15000) {
+    await this.waitForAllHidden([this.elements.modal], timeout);
+    await this.driver.pause(500);
   }
 }

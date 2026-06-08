@@ -133,6 +133,21 @@ API_TOKEN=...
 
 И адаптируйте `api/booking.api.js` под ваш API.
 
+## Telegram (Appium results)
+
+Токены и `chat_id` — в `helpers/telegram.constants.js`.
+
+Все уведомления (отчёт и скриншоты при падении) идут **только** в канал **Appium results**.
+
+В `.env`:
+
+```env
+TELEGRAM_ENABLED=true
+TELEGRAM_SEND_PHOTOS=true
+```
+
+Проверка связи: `npm run telegram:test`
+
 ## Скрипты
 
 | Команда | Описание |

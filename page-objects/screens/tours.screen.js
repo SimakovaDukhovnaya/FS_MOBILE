@@ -11,6 +11,9 @@ export class ToursScreen extends BaseScreen {
   /** Поле пассажиров (правая часть строки «… | 2 взр») */
   passengersInputRatio = { x: 0.78, y: 0.4 };
 
+  /** Кнопка «Найти» внизу формы поиска */
+  findButtonRatio = { x: 0.5, y: 0.88 };
+
   get elements() {
     return {
       loader: 'android=new UiSelector().className("android.widget.ProgressBar")',
@@ -19,7 +22,11 @@ export class ToursScreen extends BaseScreen {
       dateInputGeneric: 'android=new UiSelector().textMatches(".*(янв|фев|мар|апр|май|июн|июл|авг|сен|окт|ноя|дек).*")',
       whoTravelsView: '~whoTravelsView',
       whoTravelsAdults: '~whoTravelsAdults',
+      whoTravelsChilds: '~whoTravelsChilds',
       whoTravelsByText: 'android=new UiSelector().textContains("взр")',
+      childrenByText: 'android=new UiSelector().textContains("реб")',
+      findTours: '~findTours',
+      findByText: 'android=new UiSelector().text("Найти")',
     };
   }
 
@@ -82,6 +89,30 @@ export class ToursScreen extends BaseScreen {
   }
 
   /**
+   * Форма поиска на табе «Туры»: видны поля даты, ночей и туристов.
+   * @returns {Promise<boolean>}
+   */
+  async isSearchFormVisible() {
+    const hasDate = await this.isDisplayed(this.elements.dateInputGeneric, 3000);
+    const hasPassengers =
+      (await this.isDisplayed(this.elements.whoTravelsView, 2000)) ||
+      (await this.isDisplayed(this.elements.whoTravelsAdults, 2000)) ||
+      (await this.isDisplayed(this.elements.whoTravelsByText, 2000));
+
+    return hasDate && hasPassengers;
+  }
+
+  /**
+   * @returns {Promise<boolean>}
+   */
+  async hasChildrenInPassengersField() {
+    return (
+      (await this.isDisplayed(this.elements.whoTravelsChilds, 2000)) ||
+      (await this.isDisplayed(this.elements.childrenByText, 2000))
+    );
+  }
+
+  /**
    * Открывает модалку пассажиров — тап по «2 взр».
    * @returns {Promise<string>}
    */
@@ -100,6 +131,27 @@ export class ToursScreen extends BaseScreen {
     const point = await tapAtRatio(this.driver, this.passengersInputRatio);
     await this.driver.pause(1500);
     return `tap@(${point.x},${point.y})`;
+  }
+
+  /**
+   * «Найти» на форме поиска (дата, ночи, туристы) — переход на выдачу.
+   * @returns {Promise<string>}
+   */
+  async tapFind() {
+    try {
+      const selector = await this.clickFirstAvailable(
+        [this.elements.findTours, this.elements.findByText],
+        8000
+      );
+      await this.driver.pause(1500);
+      console.log(`[tours] нажали «Найти»: ${selector}`);
+      return selector;
+    } catch {
+      const point = await tapAtRatio(this.driver, this.findButtonRatio);
+      await this.driver.pause(1500);
+      console.log(`[tours] «Найти» по координатам: (${point.x},${point.y})`);
+      return `tap@(${point.x},${point.y})`;
+    }
   }
 
   /**
