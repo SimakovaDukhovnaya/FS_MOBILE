@@ -1,4 +1,5 @@
 import { BookingApi } from '../../api/booking.api.js';
+import { check, step } from '../../helpers/steps.js';
 import { BookingScreen } from '../../page-objects/index.js';
 
 /**
@@ -19,23 +20,31 @@ describe.skip('Бронирование: happy path', () => {
   it('успешное бронирование с проверкой на бэкенде', async () => {
     const booking = new BookingScreen();
 
-    await booking.selectDate('2026-06-10');
-    await booking.setGuests(2);
-    await booking.fillGuestData({
-      name: 'Test User',
-      phone: '+79990000000',
-      email: 'test@example.com',
+    await step('Бронирование: заполнение формы', async () => {
+      await booking.selectDate('2026-06-10');
+      await booking.setGuests(2);
+      await booking.fillGuestData({
+        name: 'Test User',
+        phone: '+79990000000',
+        email: 'test@example.com',
+      });
+      await booking.confirmBooking();
+      await booking.waitForSuccess();
     });
-    await booking.confirmBooking();
-    await booking.waitForSuccess();
 
-    const bookingNumber = await booking.getConfirmationNumber();
-    expect(bookingNumber).toMatch(/^\d+$/);
+    await step('Бронирование: номер подтверждения', async () => {
+      const bookingNumber = await booking.getConfirmationNumber();
+      check('номер бронирования — только цифры', () => {
+        expect(bookingNumber).toMatch(/^\d+$/);
+      });
 
-    if (process.env.API_BASE_URL) {
-      const status = await BookingApi.getStatus(bookingNumber);
-      expect(status.status).toBe('confirmed');
-      bookingId = bookingNumber;
-    }
+      if (process.env.API_BASE_URL) {
+        const status = await BookingApi.getStatus(bookingNumber);
+        check('статус бронирования на бэкенде — confirmed', () => {
+          expect(status.status).toBe('confirmed');
+        });
+        bookingId = bookingNumber;
+      }
+    });
   });
 });
