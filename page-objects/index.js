@@ -8,4 +8,7 @@ export { DurationScreen } from './screens/duration.screen.js';
 export { PassengersScreen } from './screens/passengers.screen.js';
 export { ChildAgeScreen } from './screens/child-age.screen.js';
 export { SearchResultsScreen } from './screens/search-results.screen.js';
+export { NavBarScreen } from './screens/nav-bar.screen.js';
+export { ProfileScreen } from './screens/profile.screen.js';
+export { AuthScreen } from './screens/auth.screen.js';
 export { BookingScreen } from './screens/booking.screen.js';

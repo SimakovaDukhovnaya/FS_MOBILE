@@ -91,13 +91,50 @@ emulator -avd <имя_avd>
 
 ### 4. Запуск тестов
 
+**На физическом устройстве** (serial в `.env` → `ANDROID_DEVICE_NAME`):
+
 ```bash
-npm run test:smoke
-# или все тесты
-npm test
+npm run test:smoke          # онбординг → поиск туров → выдача
+npm run test:auth           # только авторизация в профиле
+npm run test:search:guest   # выдача без авторизации
+npm run test:search:auth    # авторизация → выдача
+npm test                    # все spec-файлы
+```
+
+**На эмуляторе с UI-режимом** (медленно, видно каждый шаг в окне эмулятора):
+
+```bash
+npm run test:ui             # smoke на эмуляторе (по умолчанию)
+npm run test:ui:smoke       # то же явно
+
+# любой другой spec:
+bash scripts/run-ui.sh ./tests/search/search-results-auth.spec.js
 ```
 
 Appium стартует автоматически через `@wdio/appium-service`.
+
+### Сценарии (spec-файлы)
+
+| Команда | Файл | Что проверяет |
+|---------|------|----------------|
+| `npm run test:smoke` | `tests/smoke/app-launch.spec.js` | Онбординг, поиск туров, выдача (гость) |
+| `npm run test:auth` | `tests/auth/auth-profile.spec.js` | Вход в профиль по email/паролю |
+| `npm run test:search:guest` | `tests/search/search-results-guest.spec.js` | **Заготовка:** выдача без авторизации |
+| `npm run test:search:auth` | `tests/search/search-results-auth.spec.js` | **Заготовка:** выдача после авторизации |
+| `npm test` | все из `config/wdio.conf.js` | Полный прогон |
+
+`tests/booking/booking-happy-path.spec.js` — шаблон бронирования, пока `describe.skip`.
+
+### Учётные данные для auth-тестов
+
+В `.env` (не коммитится):
+
+```env
+TEST_USER_EMAIL=testfs9090@yandex.ru
+TEST_USER_PASSWORD=44Zazahi
+```
+
+Используются в `test:auth` и `test:search:auth`.
 
 ## Сбор локаторов
 
@@ -153,10 +190,14 @@ TELEGRAM_SEND_PHOTOS=true
 | Команда | Описание |
 |---------|----------|
 | `npm test` | Все тесты |
-| `npm run test:smoke` | Smoke-тесты |
-| `npm run test:ui` | UI-режим: эмулятор + замедление |
+| `npm run test:smoke` | Smoke: онбординг → поиск → выдача |
+| `npm run test:auth` | Авторизация в профиле |
+| `npm run test:search:guest` | Выдача без авторизации |
+| `npm run test:search:auth` | Выдача с авторизацией |
+| `npm run test:ui` | UI-режим на эмуляторе (smoke по умолчанию) |
 | `npm run test:ui:smoke` | UI-режим, только smoke |
 | `npm run setup:android` | Установка SDK и AVD |
 | `npm run emulator` | Запуск эмулятора |
 | `npm run appium` | Appium Server вручную |
 | `npm run appium:doctor` | Проверка драйвера uiautomator2 |
+| `npm run telegram:test` | Тестовая отправка в Telegram |
