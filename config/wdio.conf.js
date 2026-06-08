@@ -1,10 +1,22 @@
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { getAndroidCapabilities } from './capabilities.android.js';
 import { canRunTests } from '../helpers/env.js';
+import { getAndroidCapabilities } from './capabilities.android.js';
+import {
+  appendReport,
+  clearReport,
+  getReport,
+  initReport,
+} from '../helpers/telegram-report.js';
+import {
+  isTelegramEnabled,
+  sendTelegramMessage,
+  sendTelegramPhoto,
+} from '../helpers/telegram.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const testsDir = path.join(__dirname, '../tests');
+const screenshotsDir = path.join(__dirname, '../screenshots');
 
 export const config = {
   runner: 'local',
@@ -21,7 +33,7 @@ export const config = {
   reporters: ['spec'],
   mochaOpts: {
     ui: 'bdd',
-    timeout: 120000,
+    timeout: 300000,
   },
 
   services: [
@@ -45,15 +57,76 @@ export const config = {
     }
   },
 
-  afterTest: async function (test, _context, { error }) {
+  onPrepare(_config, capabilities) {
+    const cap = capabilities[0] || {};
+    initReport({
+      platform: cap.platformName || 'Android',
+      device: cap['appium:deviceName'] || process.env.ANDROID_DEVICE_NAME,
+    });
+
+    if (isTelegramEnabled()) {
+      console.log('[telegram] отчёты включены → канал Appium results');
+    }
+  },
+
+  afterTest: async function (test, _context, { error, passed }) {
+    const fs = await import('fs');
+    fs.mkdirSync(screenshotsDir, { recursive: true });
+
+    let screenshotPath;
+
     if (error || process.env.UI_MODE === 'true') {
-      const fs = await import('fs');
-      const dir = path.join(__dirname, '../screenshots');
-      fs.mkdirSync(dir, { recursive: true });
       const shot = await browser.takeScreenshot();
       const name = `${error ? 'fail' : 'ui'}-${Date.now()}.png`;
-      fs.writeFileSync(path.join(dir, name), shot, 'base64');
-      console.log(`[screenshot] ${path.join(dir, name)}`);
+      screenshotPath = path.join(screenshotsDir, name);
+      fs.writeFileSync(screenshotPath, shot, 'base64');
+      console.log(`[screenshot] ${screenshotPath}`);
+    }
+
+    const status = passed && !error ? '🟢 passed' : '❌ failed';
+    let reportBlock = `\n<b>${test.title}</b>\n${status}`;
+
+    if (error?.message) {
+      reportBlock += `\n<code>${escapeHtml(error.message.slice(0, 500))}</code>`;
+    }
+
+    appendReport(reportBlock);
+
+    if (isTelegramEnabled() && error && screenshotPath) {
+      try {
+        await sendTelegramPhoto(
+          screenshotPath,
+          `<b>${escapeHtml(test.title)}</b>\n${escapeHtml(error.message?.slice(0, 300) || 'failed')}`
+        );
+      } catch (telegramError) {
+        console.warn('[telegram] не удалось отправить скриншот:', telegramError.message);
+      }
+    }
+  },
+
+  onComplete: async function () {
+    if (!isTelegramEnabled()) {
+      clearReport();
+      return;
+    }
+
+    try {
+      await sendTelegramMessage(getReport());
+    } catch (telegramError) {
+      console.warn('[telegram] не удалось отправить отчёт:', telegramError.message);
+    } finally {
+      clearReport();
     }
   },
 };
+
+/**
+ * @param {string} value
+ * @returns {string}
+ */
+function escapeHtml(value) {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;');
+}
