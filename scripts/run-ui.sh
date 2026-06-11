@@ -13,7 +13,7 @@ export UI_MODE=true
 export SLOW_MO="${SLOW_MO:-1500}"
 export ACTION_PAUSE="${ACTION_PAUSE:-800}"
 
-SPEC="${1:-./tests/smoke/app-launch.spec.js}"
+SPEC="${1:-./tests/search/search-results-guest.spec.js}"
 
 echo "==> UI-режим: SLOW_MO=${SLOW_MO}ms, ACTION_PAUSE=${ACTION_PAUSE}ms"
 echo "==> Смотрите окно эмулятора — там видны все действия теста"

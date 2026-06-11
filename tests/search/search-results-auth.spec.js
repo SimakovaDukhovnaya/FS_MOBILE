@@ -14,10 +14,7 @@ import { uiPause } from '../../helpers/visual.js';
 
 const APP_PACKAGE = process.env.APP_PACKAGE || 'com.tui.fstravel';
 
-/**
- * Заготовка: выдача туров после авторизации.
- * Дальше отсюда — карточка отеля, фильтры, бронирование и т.д.
- */
+/** Выдача туров после авторизации (основной E2E №2). */
 describe('Выдача: с авторизацией', () => {
   it('логинится в профиль и доходит до выдачи туров', async () => {
     const { email, password } = getTestUserCredentials();
