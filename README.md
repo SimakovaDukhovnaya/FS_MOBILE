@@ -8,6 +8,7 @@
 
 ## Структура
 
+
 ```
 FSMobile/
   artifacts/              # APK (не коммитится)
