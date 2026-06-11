@@ -48,9 +48,8 @@ npm run setup:android   # один раз: SDK + эмулятор mobile_ui
 Аналог Playwright `--headed` — открытое окно эмулятора + замедление действий:
 
 ```bash
-npm run test:ui
-# или только smoke:
-npm run test:ui:smoke
+npm run test:ui        # выдача без авторизации (эмулятор)
+npm run test:ui:auth   # выдача с авторизацией (эмулятор)
 ```
 
 Скрипт сам поднимет эмулятор `mobile_ui`, дождётся загрузки Android и запустит тест.
@@ -80,7 +79,7 @@ APP_PACKAGE=com.tui.fstravel
 APP_ACTIVITY=com.tui.fstravel.MainActivity
 ```
 
-Первый тест: `tests/smoke/app-launch.spec.js` — открытие приложения и нажатие «Продолжить» на экране выбора локали.
+Основные тесты: `tests/search/search-results-guest.spec.js` и `tests/search/search-results-auth.spec.js` — переход на выдачу туров.
 
 ### 3. Запуск эмулятора
 
@@ -91,13 +90,43 @@ emulator -avd <имя_avd>
 
 ### 4. Запуск тестов
 
+**На физическом устройстве** (serial в `.env` → `ANDROID_DEVICE_NAME`):
+
 ```bash
-npm run test:smoke
-# или все тесты
-npm test
+npm run test:guest   # выдача без авторизации
+npm run test:auth    # авторизация → выдача
+npm test             # оба сценария подряд
+```
+
+**На эмуляторе с UI-режимом** (медленно, видно каждый шаг в окне эмулятора):
+
+```bash
+npm run test:ui
+npm run test:ui:auth
 ```
 
 Appium стартует автоматически через `@wdio/appium-service`.
+
+### Сценарии (spec-файлы)
+
+| Команда | Файл | Что проверяет |
+|---------|------|----------------|
+| `npm run test:guest` | `tests/search/search-results-guest.spec.js` | Онбординг → поиск туров → выдача (гость) |
+| `npm run test:auth` | `tests/search/search-results-auth.spec.js` | Онбординг → вход в профиль → поиск → выдача |
+| `npm test` | оба файла выше | Полный прогон двух основных сценариев |
+
+Дополнительные spec-файлы (`smoke`, `stories`, `booking`) — без npm-команд, пока не понадобятся в CI.
+
+### Учётные данные для auth-тестов
+
+В `.env` (не коммитится):
+
+```env
+TEST_USER_EMAIL=testfs9090@yandex.ru
+TEST_USER_PASSWORD=44Zazahi
+```
+
+Используются в `npm run test:auth`.
 
 ## Сбор локаторов
 
@@ -152,11 +181,13 @@ TELEGRAM_SEND_PHOTOS=true
 
 | Команда | Описание |
 |---------|----------|
-| `npm test` | Все тесты |
-| `npm run test:smoke` | Smoke-тесты |
-| `npm run test:ui` | UI-режим: эмулятор + замедление |
-| `npm run test:ui:smoke` | UI-режим, только smoke |
+| `npm test` | Оба сценария: guest + auth |
+| `npm run test:guest` | Выдача без авторизации |
+| `npm run test:auth` | Выдача с авторизацией |
+| `npm run test:ui` | UI-режим: guest на эмуляторе |
+| `npm run test:ui:auth` | UI-режим: auth на эмуляторе |
 | `npm run setup:android` | Установка SDK и AVD |
 | `npm run emulator` | Запуск эмулятора |
 | `npm run appium` | Appium Server вручную |
 | `npm run appium:doctor` | Проверка драйвера uiautomator2 |
+| `npm run telegram:test` | Тестовая отправка в Telegram |
