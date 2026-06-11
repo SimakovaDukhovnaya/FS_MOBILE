@@ -1,13 +1,13 @@
 import { tapAtRatio } from '../../helpers/gestures.js';
+import { waitForRnPaint } from '../../helpers/rn.js';
 import { BaseScreen } from '../base.screen.js';
 
 const CONTINUE_LABEL = 'Продолжить';
 
 /**
- * Экран выбора региона (Fun&Sun).
+ * Онбординг (экран локали и следующие «Продолжить»).
  *
- * В APK тексты не попадают в accessibility tree (React Native без labels),
- * поэтому кнопка «Продолжить» нажимается по координатам экрана.
+ * В APK тексты не попадают в accessibility tree — тап по координатам.
  */
 export class LocaleScreen extends BaseScreen {
   /** Центр жёлтой кнопки «Продолжить» (1080x2400, empiric) */
@@ -18,11 +18,17 @@ export class LocaleScreen extends BaseScreen {
       loader: 'android=new UiSelector().className("android.widget.ProgressBar")',
       continueButton: `android=new UiSelector().text("${CONTINUE_LABEL}")`,
       continueButtonContains: `android=new UiSelector().textContains("${CONTINUE_LABEL}")`,
+      homeMarkers: [
+        'android=new UiSelector().textContains("Куда отправимся")',
+        'android=new UiSelector().text("Поиск")',
+        'android=new UiSelector().textContains("Подберем тур")',
+        'android=new UiSelector().textContains("Подберём тур")',
+      ],
     };
   }
 
   /**
-   * Ждём окончания сплэша (ProgressBar) и отрисовки RN-экрана.
+   * Ждём окончания сплэша и отрисовки RN.
    * @param {number} [timeout]
    */
   async waitForLoaded(timeout = 90000) {
@@ -33,18 +39,38 @@ export class LocaleScreen extends BaseScreen {
         await loader.waitForDisplayed({ reverse: true, timeout });
       }
     } catch {
-      // лоадер мог не появиться — продолжаем
+      // лоадер мог не появиться
     }
 
-    // RN рисует UI без text/content-desc в UiAutomator
-    await this.driver.pause(3000);
+    await waitForRnPaint(this.driver, 3000);
+  }
+
+  /**
+   * Несколько экранов онбординга — жмём «Продолжить» до главного или max тапов.
+   * @param {number} [maxTaps]
+   */
+  async completeOnboarding(maxTaps = 4) {
+    for (let i = 0; i < maxTaps; i += 1) {
+      if (await this._isMainAppVisible(2000)) {
+        return;
+      }
+
+      await this.tapContinue(2000);
+      await this.waitForDismissed(15000);
+
+      if (await this._isMainAppVisible(3000)) {
+        return;
+      }
+
+      await waitForRnPaint(this.driver, 1500);
+    }
   }
 
   /**
    * @param {number} [timeout]
    */
   async tapContinue(timeout = 15000) {
-    const textSelector = await this._findContinueByText(timeout);
+    const textSelector = await this._findContinueByText(Math.min(timeout, 3000));
     if (textSelector) {
       await this.click(textSelector);
       return textSelector;
@@ -59,7 +85,7 @@ export class LocaleScreen extends BaseScreen {
    * @returns {Promise<string | null>}
    */
   async _findContinueByText(timeout) {
-    const deadline = Date.now() + Math.min(timeout, 5000);
+    const deadline = Date.now() + timeout;
 
     while (Date.now() < deadline) {
       for (const selector of [this.elements.continueButton, this.elements.continueButtonContains]) {
@@ -74,7 +100,6 @@ export class LocaleScreen extends BaseScreen {
   }
 
   /**
-   * После тапа ждём переход (следующий онбординг-экран).
    * @param {number} [timeout]
    */
   async waitForDismissed(timeout = 15000) {
@@ -89,6 +114,25 @@ export class LocaleScreen extends BaseScreen {
       // переход без лоадера
     }
 
-    await this.driver.pause(1500);
+    await waitForRnPaint(this.driver, 1500);
+  }
+
+  /**
+   * @param {number} timeout
+   * @returns {Promise<boolean>}
+   */
+  async _isMainAppVisible(timeout) {
+    const deadline = Date.now() + timeout;
+
+    while (Date.now() < deadline) {
+      for (const selector of this.elements.homeMarkers) {
+        if (await this.isDisplayed(selector, 500)) {
+          return true;
+        }
+      }
+      await this.driver.pause(300);
+    }
+
+    return false;
   }
 }

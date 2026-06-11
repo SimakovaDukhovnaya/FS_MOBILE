@@ -33,3 +33,17 @@ export function hasInstalledAppConfig() {
 export function canRunTests() {
   return appExists() || hasInstalledAppConfig();
 }
+
+/**
+ * @returns {{ email: string, password: string } | null}
+ */
+export function getLoginCredentials() {
+  const email = process.env.LOGIN_EMAIL?.trim();
+  const password = process.env.LOGIN_PASSWORD;
+
+  if (!email || !password) {
+    return null;
+  }
+
+  return { email, password };
+}
