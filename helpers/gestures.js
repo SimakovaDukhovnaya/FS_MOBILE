@@ -1,6 +1,36 @@
 /**
+ * Тап в абсолютных пикселях. Сначала mobile: clickGesture (стабильнее на RN/APK).
+ *
+ * @param {import('webdriverio').Browser} driver
+ * @param {number} x
+ * @param {number} y
+ */
+export async function tapAtPixel(driver, x, y) {
+  try {
+    await driver.execute('mobile: clickGesture', { x, y });
+  } catch (error) {
+    console.warn(`[gestures] clickGesture (${x},${y}) failed, fallback performActions:`, error.message);
+    await driver.performActions([
+      {
+        type: 'pointer',
+        id: 'finger1',
+        parameters: { pointerType: 'touch' },
+        actions: [
+          { type: 'pointerMove', duration: 0, x, y },
+          { type: 'pointerDown', button: 0 },
+          { type: 'pause', duration: 100 },
+          { type: 'pointerUp', button: 0 },
+        ],
+      },
+    ]);
+    await driver.releaseActions();
+  }
+
+  return { x, y };
+}
+
+/**
  * Тап по относительным координатам экрана (0..1).
- * Нужен для React Native без accessibility-лейблов.
  *
  * @param {import('webdriverio').Browser} driver
  * @param {{ x: number, y: number }} ratio
@@ -10,48 +40,9 @@ export async function tapAtRatio(driver, ratio) {
   const x = Math.round(width * ratio.x);
   const y = Math.round(height * ratio.y);
 
-  await driver.performActions([
-    {
-      type: 'pointer',
-      id: 'finger1',
-      parameters: { pointerType: 'touch' },
-      actions: [
-        { type: 'pointerMove', duration: 0, x, y },
-        { type: 'pointerDown', button: 0 },
-        { type: 'pause', duration: 100 },
-        { type: 'pointerUp', button: 0 },
-      ],
-    },
-  ]);
-  await driver.releaseActions();
+  await tapAtPixel(driver, x, y);
 
   return { x, y, width, height };
-}
-
-/**
- * Тап в абсолютных пикселях экрана.
- *
- * @param {import('webdriverio').Browser} driver
- * @param {number} x
- * @param {number} y
- */
-export async function tapAtPixel(driver, x, y) {
-  await driver.performActions([
-    {
-      type: 'pointer',
-      id: 'finger1',
-      parameters: { pointerType: 'touch' },
-      actions: [
-        { type: 'pointerMove', duration: 0, x, y },
-        { type: 'pointerDown', button: 0 },
-        { type: 'pause', duration: 100 },
-        { type: 'pointerUp', button: 0 },
-      ],
-    },
-  ]);
-  await driver.releaseActions();
-
-  return { x, y };
 }
 
 /**
