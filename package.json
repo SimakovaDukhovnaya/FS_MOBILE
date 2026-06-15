@@ -11,6 +11,8 @@
     "test:hotels": "bash -c 'source scripts/android-env.sh && wdio run config/wdio.conf.js --spec ./tests/search/search-results-hotels-guest.spec.js --spec ./tests/search/search-results-hotels-auth.spec.js'",
     "test:hotels:guest": "bash -c 'source scripts/android-env.sh && wdio run config/wdio.conf.js --spec ./tests/search/search-results-hotels-guest.spec.js'",
     "test:hotels:auth": "bash -c 'source scripts/android-env.sh && wdio run config/wdio.conf.js --spec ./tests/search/search-results-hotels-auth.spec.js'",
+    "test:hotels:card": "bash -c 'source scripts/android-env.sh && wdio run config/wdio.conf.js --spec ./tests/search/hotel-card-guest.spec.js'",
+    "test:tk657": "bash -c 'source scripts/android-env.sh && wdio run config/wdio.conf.js --spec ./tests/search/hotel-card-guest.spec.js'",
     "test:ui": "bash scripts/run-ui.sh ./tests/search/search-results-guest.spec.js",
     "test:ui:auth": "bash scripts/run-ui.sh ./tests/search/search-results-auth.spec.js",
     "setup:android": "bash scripts/setup-android.sh",
