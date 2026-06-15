@@ -147,6 +147,16 @@ export class HomeScreen extends BaseScreen {
   }
 
   /**
+   * Переход на таб «Отели» в блоке категорий.
+   * @returns {Promise<string>}
+   */
+  async openHotelsTab() {
+    const tap = await this.tapHotels();
+    await this.driver.pause(1500);
+    return tap;
+  }
+
+  /**
    * Таб «Туры» выбран — ищем характерные поля поиска туров.
    * @returns {Promise<boolean>}
    */
@@ -167,6 +177,28 @@ export class HomeScreen extends BaseScreen {
     }
 
     // RN без текстов: после тапа остаёмся в приложении, таб визуально переключён
+    const packageName = await this.driver.getCurrentPackage();
+    return packageName === (process.env.APP_PACKAGE || 'com.tui.fstravel');
+  }
+
+  /**
+   * Таб «Отели» выбран.
+   * @returns {Promise<boolean>}
+   */
+  async isHotelsTabActive() {
+    const hotelMarkers = [
+      'android=new UiSelector().text("Отели")',
+      'android=new UiSelector().textContains("Заезд")',
+      'android=new UiSelector().textContains("Выезд")',
+      'android=new UiSelector().textContains("взр")',
+    ];
+
+    for (const selector of hotelMarkers) {
+      if (await this.isDisplayed(selector, 2000)) {
+        return true;
+      }
+    }
+
     const packageName = await this.driver.getCurrentPackage();
     return packageName === (process.env.APP_PACKAGE || 'com.tui.fstravel');
   }

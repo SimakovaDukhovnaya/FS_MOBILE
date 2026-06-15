@@ -93,9 +93,12 @@ emulator -avd <имя_avd>
 **На физическом устройстве** (serial в `.env` → `ANDROID_DEVICE_NAME`):
 
 ```bash
-npm run test:guest   # выдача без авторизации
-npm run test:auth    # авторизация → выдача
-npm test             # оба сценария подряд
+npm run test:guest   # выдача туров без авторизации
+npm run test:auth    # авторизация → выдача туров
+npm run test:hotels  # выдача отелей: гость + авторизация
+npm run test:hotels:guest  # только отели без авторизации
+npm run test:hotels:auth   # отели после входа через профиль
+npm test             # оба сценария туров подряд
 ```
 
 **На эмуляторе с UI-режимом** (медленно, видно каждый шаг в окне эмулятора):
@@ -111,9 +114,12 @@ Appium стартует автоматически через `@wdio/appium-serv
 
 | Команда | Файл | Что проверяет |
 |---------|------|----------------|
-| `npm run test:guest` | `tests/search/search-results-guest.spec.js` | Онбординг → поиск туров → выдача (гость) |
-| `npm run test:auth` | `tests/search/search-results-auth.spec.js` | Онбординг → вход в профиль → поиск → выдача |
-| `npm test` | оба файла выше | Полный прогон двух основных сценариев |
+| `npm run test:guest` | `tests/search/search-results-guest.spec.js` | Онбординг → поиск **туров** → выдача (гость) |
+| `npm run test:auth` | `tests/search/search-results-auth.spec.js` | Онбординг → вход → поиск **туров** → выдача |
+| `npm run test:hotels` | `search-results-hotels-guest.spec.js` + `search-results-hotels-auth.spec.js` | **Отели** → календарь → гости → выдача (гость и auth) |
+| `npm run test:hotels:guest` | `tests/search/search-results-hotels-guest.spec.js` | Отели без авторизации |
+| `npm run test:hotels:auth` | `tests/search/search-results-hotels-auth.spec.js` | Отели после входа через профиль |
+| `npm test` | guest + auth (туры) | Полный прогон двух основных сценариев туров |
 
 Дополнительные spec-файлы (`smoke`, `stories`, `booking`) — без npm-команд, пока не понадобятся в CI.
 
@@ -182,8 +188,9 @@ TELEGRAM_SEND_PHOTOS=true
 | Команда | Описание |
 |---------|----------|
 | `npm test` | Оба сценария: guest + auth |
-| `npm run test:guest` | Выдача без авторизации |
-| `npm run test:auth` | Выдача с авторизацией |
+| `npm run test:guest` | Выдача туров без авторизации |
+| `npm run test:auth` | Выдача туров с авторизацией |
+| `npm run test:hotels` | Онбординг → «Отели» → диапазон дат |
 | `npm run test:ui` | UI-режим: guest на эмуляторе |
 | `npm run test:ui:auth` | UI-режим: auth на эмуляторе |
 | `npm run setup:android` | Установка SDK и AVD |

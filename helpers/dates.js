@@ -93,6 +93,19 @@ export function pickMonthFirstDay(daysAhead = 120, fromDate = new Date()) {
 }
 
 /**
+ * Диапазон для отелей: 1-е число целевого месяца + nights дней (заезд → выезд).
+ * @param {number} [daysAhead]
+ * @param {number} [nights]
+ * @param {Date} [fromDate]
+ * @returns {{ startDate: Date, endDate: Date, nights: number }}
+ */
+export function pickHotelDateRange(daysAhead = 120, nights = 7, fromDate = new Date()) {
+  const startDate = pickMonthFirstDay(daysAhead, fromDate);
+  const endDate = addDays(startDate, nights);
+  return { startDate, endDate, nights };
+}
+
+/**
  * @param {Date} date
  * @returns {string}
  */

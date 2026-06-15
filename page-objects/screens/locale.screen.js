@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { tapAtRatio } from '../../helpers/gestures.js';
 import { BaseScreen } from '../base.screen.js';
 
@@ -10,8 +11,13 @@ const CONTINUE_LABEL = 'Продолжить';
  * поэтому кнопка «Продолжить» нажимается по координатам экрана.
  */
 export class LocaleScreen extends BaseScreen {
-  /** Центр жёлтой кнопки «Продолжить» (1080x2400, empiric) */
-  continueButtonRatio = { x: 0.5, y: 0.92 };
+  /** Кнопка «Продолжить» внизу экрана (1440x3040, empiric) */
+  continueButtonRatio = { x: 0.5, y: 0.955 };
+  continueButtonFallbackRatios = [
+    { x: 0.5, y: 0.955 },
+    { x: 0.5, y: 0.92 },
+    { x: 0.5, y: 0.88 },
+  ];
 
   get elements() {
     return {
@@ -40,6 +46,12 @@ export class LocaleScreen extends BaseScreen {
     await this.driver.pause(3000);
   }
 
+  /** @returns {Promise<string>} */
+  async _getScreenHash() {
+    const png = await this.driver.takeScreenshot();
+    return createHash('md5').update(png).digest('hex');
+  }
+
   /**
    * @param {number} [timeout]
    */
@@ -50,8 +62,22 @@ export class LocaleScreen extends BaseScreen {
       return textSelector;
     }
 
-    const point = await tapAtRatio(this.driver, this.continueButtonRatio);
-    return `tap@(${point.x},${point.y})`;
+    const before = await this._getScreenHash();
+
+    for (const ratio of this.continueButtonFallbackRatios) {
+      const point = await tapAtRatio(this.driver, ratio);
+      await this.driver.pause(1500);
+
+      const after = await this._getScreenHash();
+      if (before !== after) {
+        console.log(`[locale] «Продолжить» сработало @(${point.x},${point.y})`);
+        return `tap@(${point.x},${point.y})`;
+      }
+
+      console.log(`[locale] тап @(${point.x},${point.y}) — экран не сменился, пробуем дальше`);
+    }
+
+    throw new Error('Не удалось нажать «Продолжить» — экран не сменился');
   }
 
   /**
