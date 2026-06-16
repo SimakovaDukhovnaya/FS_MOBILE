@@ -42,6 +42,20 @@ export class HotelPriceCalendarScreen extends BaseScreen {
   }
 
   /**
+   * На экране есть даты с ценами / доступные предложения.
+   *
+   * @returns {Promise<boolean>}
+   */
+  async hasAvailableDates() {
+    const source = await this.driver.getPageSource();
+    const hasPrice = source.includes('₽') || source.includes('руб');
+    const hasDate =
+      /\d{1,2}\s+(янв|фев|мар|апр|мая|июн|июл|авг|сен|окт|ноя|дек)/i.test(source) ||
+      source.includes('Выбран');
+    return hasPrice && hasDate;
+  }
+
+  /**
    * @returns {Promise<string>}
    */
   async tapBack() {

@@ -58,7 +58,16 @@ export class HotelCardScreen extends BaseScreen {
       reviewStar: [
         'android=new UiSelector().descriptionContains("звезд")',
         'android=new UiSelector().textContains("Оцените")',
+        'android=new UiSelector().textContains("оценк")',
       ],
+      fansBlock: [
+        'android=new UiSelector().textContains("фан")',
+        'android=new UiSelector().textContains("Фан")',
+      ],
+      loyaltyWhatIs: 'android=new UiSelector().textContains("Что это?")',
+      chooseOtherDates: 'android=new UiSelector().textContains("Выбрать другие даты")',
+      refreshSearch: 'android=new UiSelector().textContains("Обновить поиск")',
+      noOffersTitle: 'android=new UiSelector().textContains("Нет вариантов")',
       mapHint: [
         'android=new UiSelector().textContains("На карте")',
         'android=new UiSelector().textContains("карт")',
@@ -643,6 +652,85 @@ export class HotelCardScreen extends BaseScreen {
 
     const source = (await this.driver.getPageSource()).toLowerCase();
     return source.includes('избран') || source.includes('favorite');
+  }
+
+  /**
+   * @returns {Promise<boolean>}
+   */
+  async isFoundOffersSelectedCardVisible() {
+    const hasBlock = await this.isDisplayed(this.elements.foundOffers, 2000);
+    const hasTag = await this.isDisplayed(this.elements.selectedTag, 2000);
+    const hasPrice = await this.isPriceBlockVisible();
+    return hasBlock && hasTag && hasPrice;
+  }
+
+  /**
+   * @returns {Promise<boolean>}
+   */
+  async isNoOffersScreenVisible() {
+    return this.isDisplayed(this.elements.noOffersTitle, 2000);
+  }
+
+  /**
+   * @returns {Promise<boolean>}
+   */
+  async isFansBlockVisible() {
+    if ((await this._anyDisplayed(this.elements.fansBlock, 2000)) !== null) {
+      return true;
+    }
+
+    const source = (await this.driver.getPageSource()).toLowerCase();
+    return source.includes('фан') && source.includes('рубл');
+  }
+
+  /**
+   * @returns {Promise<boolean>}
+   */
+  async isLoyaltyStatusVisible() {
+    if (await this.isDisplayed(this.elements.loyaltyWhatIs, 2000)) {
+      return true;
+    }
+
+    const source = (await this.driver.getPageSource()).toLowerCase();
+    return source.includes('что это?') || source.includes('начислен');
+  }
+
+  /**
+   * @returns {Promise<string | null>}
+   */
+  async tapLoyaltyStatus() {
+    await this.scrollUntilText('Что это?', 8);
+
+    if (await this.isDisplayed(this.elements.loyaltyWhatIs, 2000)) {
+      await this.click(this.elements.loyaltyWhatIs);
+      console.log('[hotelCard] тап по статусу ПЛ');
+      return this.elements.loyaltyWhatIs;
+    }
+
+    const { width, height } = await this.driver.getWindowRect();
+    const x = Math.round(width * 0.5);
+    const y = Math.round(height * 0.72);
+    await this.driver.execute('mobile: clickGesture', { x, y });
+    console.log(`[hotelCard] тап по блоку ПЛ (${x},${y})`);
+    return `tap@(${x},${y})`;
+  }
+
+  async dismissLoyaltyModal() {
+    await this.driver.pressKeyCode(4);
+    await idlePause(this.driver, 500);
+    console.log('[hotelCard] закрыто модальное окно ПЛ');
+  }
+
+  /**
+   * @returns {Promise<boolean>}
+   */
+  async isLoyaltyModalVisible() {
+    const source = (await this.driver.getPageSource()).toLowerCase();
+    return (
+      source.includes('уровн') ||
+      source.includes('программ') ||
+      source.includes('лояльност')
+    );
   }
 
   /**

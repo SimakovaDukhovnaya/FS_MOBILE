@@ -13,6 +13,7 @@
     "test:hotels:auth": "node scripts/run-wdio.js tests/search/search-results-hotels-auth.spec.js",
     "test:hotels:card": "node scripts/run-wdio.js tests/search/hotel-card-guest.spec.js",
     "test:tk657": "node scripts/run-wdio.js --ui tests/search/hotel-card-guest.spec.js",
+    "test:tk65": "npm run test:tk657",
     "test:ui": "node scripts/run-ui.js tests/search/search-results-guest.spec.js",
     "test:ui:auth": "node scripts/run-ui.js tests/search/search-results-auth.spec.js",
     "setup:android": "bash scripts/setup-android.sh",

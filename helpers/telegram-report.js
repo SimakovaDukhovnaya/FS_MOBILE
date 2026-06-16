@@ -4,6 +4,13 @@ import { rootDir } from './env.js';
 
 const REPORT_FILE = path.join(rootDir, '.wdio-telegram-report.json');
 
+/** @type {{ platform: string, device: string, blocks: string[] }} */
+let runReport = {
+  platform: 'Android',
+  device: '',
+  blocks: [],
+};
+
 /**
  * @typedef {{
  *   title: string,
@@ -40,8 +47,44 @@ function writeReportFile(report) {
   fs.writeFileSync(REPORT_FILE, JSON.stringify(report));
 }
 
-export function initReport() {
+/**
+ * @param {{ platform?: string, device?: string }} [meta]
+ */
+export function initReport(meta = {}) {
+  runReport = {
+    platform: meta.platform || 'Android',
+    device: meta.device || process.env.ANDROID_DEVICE_NAME || 'device',
+    blocks: [],
+  };
   writeReportFile({ failures: [], successes: [] });
+}
+
+/**
+ * @param {string} block — HTML-фрагмент отчёта
+ */
+export function appendReport(block) {
+  runReport.blocks.push(block);
+}
+
+/**
+ * @returns {string}
+ */
+export function getReport() {
+  const header = `📱 <b>FSMobile</b>\n${runReport.platform} · <code>${escapeHtml(runReport.device)}</code>`;
+  const body = runReport.blocks.join('\n');
+  return body ? `${header}\n${body}` : header;
+}
+
+export function clearReport() {
+  runReport = {
+    platform: 'Android',
+    device: '',
+    blocks: [],
+  };
+
+  if (fs.existsSync(REPORT_FILE)) {
+    fs.unlinkSync(REPORT_FILE);
+  }
 }
 
 /**
@@ -77,12 +120,6 @@ export function consumeRunReport() {
     failure: report.failures.at(-1) ?? null,
     successes: report.successes,
   };
-}
-
-export function clearReport() {
-  if (fs.existsSync(REPORT_FILE)) {
-    fs.unlinkSync(REPORT_FILE);
-  }
 }
 
 /** @deprecated */
