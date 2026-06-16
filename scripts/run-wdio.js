@@ -4,11 +4,13 @@ import { spawnSync } from 'child_process';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { applyAndroidEnv } from '../helpers/android-env.js';
+import { verifyTargetDeviceForRun } from '../helpers/android-device.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..');
 
 dotenv.config({ path: path.join(rootDir, '.env') });
+dotenv.config({ path: path.join(rootDir, '.env.local'), override: true });
 applyAndroidEnv();
 
 const specs = process.argv.slice(2).map((spec) => {
@@ -18,6 +20,13 @@ const specs = process.argv.slice(2).map((spec) => {
 
 if (specs.length === 0) {
   console.error('Usage: node scripts/run-wdio.js <spec> [...spec]');
+  process.exit(1);
+}
+
+try {
+  verifyTargetDeviceForRun();
+} catch (error) {
+  console.error(error instanceof Error ? error.message : error);
   process.exit(1);
 }
 

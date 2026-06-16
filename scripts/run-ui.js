@@ -4,12 +4,14 @@ import { spawn, spawnSync } from 'child_process';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { applyAndroidEnv } from '../helpers/android-env.js';
+import { verifyTargetDeviceForRun } from '../helpers/android-device.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..');
 const shell = process.platform === 'win32';
 
 dotenv.config({ path: path.join(rootDir, '.env') });
+dotenv.config({ path: path.join(rootDir, '.env.local'), override: true });
 applyAndroidEnv();
 
 process.env.UI_MODE = 'true';
@@ -108,6 +110,8 @@ try {
   const deviceId = await ensureEmulatorRunning();
   process.env.ANDROID_DEVICE_NAME = deviceId;
   process.env.ANDROID_PLATFORM_VERSION = process.env.ANDROID_PLATFORM_VERSION || '13.0';
+
+  verifyTargetDeviceForRun();
 
   console.log(`==> Устройство: ${deviceId}`);
   console.log(`==> Запуск теста: ${spec}`);

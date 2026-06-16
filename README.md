@@ -106,6 +106,7 @@ emulator -avd <имя_avd>
 **На физическом устройстве** (serial в `.env` → `ANDROID_DEVICE_NAME`):
 
 ```bash
+npm run device:list   # узнать serial подключённого телефона
 npm run test:guest   # выдача туров без авторизации
 npm run test:auth    # авторизация → выдача туров
 npm run test:hotels  # выдача отелей: гость + авторизация
@@ -124,6 +125,14 @@ npm run test:ui:auth
 Appium стартует автоматически через `@wdio/appium-service`.
 
 **Windows:** команды `npm run test*` работают из CMD/PowerShell — без `bash -c` и без лишних кавычек в путях к spec-файлам. Для `npm run setup:android` / `npm run emulator` нужен Git Bash или WSL (это bash-скрипты).
+
+**Несколько разработчиков / телефонов:** `.env` не коммитится — у каждого свой serial в `ANDROID_DEVICE_NAME` (или `ANDROID_UDID`). Версию Android можно не указывать: `ANDROID_PLATFORM_VERSION=auto`. Если подключён только один телефон, serial можно не задавать. Личные переопределения — в `.env.local` (тоже в gitignore).
+
+```env
+ANDROID_DEVICE_NAME=R83XB0QFJEM   # ваш serial
+ANDROID_PLATFORM_VERSION=auto
+APP_LAUNCH=installed              # открыть приложение на телефоне, не браузер
+```
 
 ### Сценарии (spec-файлы)
 

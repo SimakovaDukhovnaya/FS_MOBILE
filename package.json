@@ -17,6 +17,7 @@
     "emulator": "bash scripts/start-emulator.sh",
     "appium": "appium",
     "appium:doctor": "appium driver doctor uiautomator2",
+    "device:list": "node scripts/device-list.js",
     "telegram:test": "node scripts/telegram-test.js"
   },
   "devDependencies": {
