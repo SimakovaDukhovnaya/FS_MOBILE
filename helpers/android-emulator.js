@@ -77,6 +77,27 @@ export function getRunningEmulatorIds() {
 }
 
 /**
+ * @param {string} name
+ * @returns {string}
+ */
+function normalizeAvdName(name) {
+  return name
+    .trim()
+    .replace(/\s+OK$/i, '')
+    .replace(/[_\s-]+/g, '')
+    .toLowerCase();
+}
+
+/**
+ * @param {string} left
+ * @param {string} right
+ * @returns {boolean}
+ */
+function avdNamesMatch(left, right) {
+  return normalizeAvdName(left) === normalizeAvdName(right);
+}
+
+/**
  * @param {string} udid
  * @returns {string}
  */
@@ -86,7 +107,7 @@ export function getEmulatorAvdName(udid) {
     shell,
   });
 
-  return (result.stdout || '').trim();
+  return (result.stdout || '').trim().replace(/\s+OK$/i, '');
 }
 
 /**
@@ -96,7 +117,7 @@ export function getEmulatorAvdName(udid) {
 export function findRunningEmulatorForAvd(avdName = getAvdName()) {
   for (const udid of getRunningEmulatorIds()) {
     const runningAvd = getEmulatorAvdName(udid);
-    if (runningAvd === avdName) {
+    if (avdNamesMatch(runningAvd, avdName)) {
       return udid;
     }
   }
@@ -143,13 +164,25 @@ export async function ensureEmulatorRunning(avdName = getAvdName()) {
   }
 
   const otherEmulators = getRunningEmulatorIds();
+  if (otherEmulators.length === 1) {
+    const udid = otherEmulators[0];
+    const runningAvd = getEmulatorAvdName(udid);
+    if (avdNamesMatch(runningAvd, avdName)) {
+      console.log(
+        `[emulator] используем уже запущенный: ${runningAvd} (${udid}) ≈ ${avdName}`
+      );
+      spawnSync('adb', ['wait-for-device'], { shell });
+      return udid;
+    }
+  }
+
   if (otherEmulators.length > 0) {
     const names = otherEmulators
       .map((udid) => `${udid} (${getEmulatorAvdName(udid) || 'unknown'})`)
       .join(', ');
     throw new Error(
       `Запущен другой эмулятор: ${names}.\n` +
-        `Закройте его или задайте AVD_NAME на уже запущенный.\n` +
+        `Закройте его или укажите точное AVD_NAME из: npm run emulator:list\n` +
         `Нужен: ${avdName}`
     );
   }
