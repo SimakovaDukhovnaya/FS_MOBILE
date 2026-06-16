@@ -1,4 +1,5 @@
 import { spawnSync } from 'child_process';
+import { ensureEmulatorRunning, shouldUseEmulator } from './android-emulator.js';
 
 /**
  * @typedef {{ udid: string, model?: string, product?: string, transport?: string }} AndroidDevice
@@ -195,9 +196,39 @@ export function isPackageInstalled(packageName, udid) {
 /**
  * Проверяет adb и целевое устройство до запуска WDIO.
  *
- * @returns {AndroidDevice}
+ * @returns {Promise<AndroidDevice>}
  */
-export function verifyTargetDeviceForRun() {
+export async function verifyTargetDeviceForRun() {
+  if (shouldUseEmulator()) {
+    const udid = await ensureEmulatorRunning();
+    const device = {
+      udid,
+      model: 'emulator',
+      product: process.env.AVD_NAME,
+    };
+    process.env.ANDROID_DEVICE_NAME = udid;
+    process.env.ANDROID_UDID = udid;
+
+    const platformFromEnv = (process.env.ANDROID_PLATFORM_VERSION || '').trim().toLowerCase();
+    if (!platformFromEnv || platformFromEnv === 'auto') {
+      process.env.ANDROID_PLATFORM_VERSION = detectPlatformVersion(udid);
+    }
+
+    console.log(
+      `[android] эмулятор: ${process.env.AVD_NAME} → ${udid} | Android ${process.env.ANDROID_PLATFORM_VERSION}`
+    );
+
+    const appPackage = process.env.APP_PACKAGE;
+    const launchMode = (process.env.APP_LAUNCH || 'apk').toLowerCase();
+    if (appPackage && launchMode === 'installed' && !isPackageInstalled(appPackage, udid)) {
+      console.warn(
+        `[android] ${appPackage} не установлен на эмуляторе — для DEVICE_TARGET=emulator обычно APP_LAUNCH=apk`
+      );
+    }
+
+    return device;
+  }
+
   const device = resolveTargetDevice();
   process.env.ANDROID_DEVICE_NAME = device.udid;
   process.env.ANDROID_UDID = device.udid;

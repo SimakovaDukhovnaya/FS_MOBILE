@@ -126,13 +126,32 @@ Appium стартует автоматически через `@wdio/appium-serv
 
 **Windows:** команды `npm run test*` работают из CMD/PowerShell — без `bash -c` и без лишних кавычек в путях к spec-файлам. Для `npm run setup:android` / `npm run emulator` нужен Git Bash или WSL (это bash-скрипты).
 
-**Несколько разработчиков / телефонов:** `.env` не коммитится — у каждого свой serial в `ANDROID_DEVICE_NAME` (или `ANDROID_UDID`). Версию Android можно не указывать: `ANDROID_PLATFORM_VERSION=auto`. Если подключён только один телефон, serial можно не задавать. Личные переопределения — в `.env.local` (тоже в gitignore).
+**Несколько разработчиков / телефонов:** `.env` не коммитится — у каждого свой serial в `ANDROID_DEVICE_NAME`. Версию Android можно не указывать: `ANDROID_PLATFORM_VERSION=auto`. Личные переопределения — в `.env.local` (тоже в gitignore).
+
+**Физический телефон:**
 
 ```env
-ANDROID_DEVICE_NAME=R83XB0QFJEM   # ваш serial
+DEVICE_TARGET=phone
+ANDROID_DEVICE_NAME=R83XB0QFJEM
 ANDROID_PLATFORM_VERSION=auto
-APP_LAUNCH=installed              # открыть приложение на телефоне, не браузер
+APP_LAUNCH=installed
 ```
+
+**Эмулятор Android Studio (Pixel 4 XL, API 33 / Android 13):**
+
+1. Android Studio → Device Manager → Create Device → Pixel 4 XL → API 33
+2. Узнать точное имя AVD: `npm run emulator:list`
+3. В `.env`:
+
+```env
+DEVICE_TARGET=emulator
+AVD_NAME=Pixel_4_XL_API_33
+ANDROID_PLATFORM_VERSION=13.0
+APP_LAUNCH=apk
+```
+
+Запуск только эмулятора: `npm run emulator`  
+Тест на эмуляторе с UI: `npm run test:ui` или `npm run test:tk657:ui`
 
 ### Сценарии (spec-файлы)
 
