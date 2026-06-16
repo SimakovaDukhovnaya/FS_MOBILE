@@ -1,12 +1,10 @@
-import dotenv from 'dotenv';
 import fs from 'fs';
 import path from 'path';
-import { fileURLToPath } from 'url';
+import { loadProjectEnv, rootDir } from './load-env.js';
 
-dotenv.config();
+loadProjectEnv();
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-export const rootDir = path.resolve(__dirname, '..');
+export { rootDir };
 
 /**
  * @returns {string}

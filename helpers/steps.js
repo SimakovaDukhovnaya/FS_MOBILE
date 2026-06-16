@@ -1,3 +1,5 @@
+import { isUiMode } from './visual.js';
+
 /**
  * Выполняет шаг с подписью. При любой ошибке в сообщении будет префикс [подпись].
  *
@@ -7,9 +9,22 @@
  * @returns {Promise<T>}
  */
 export async function step(label, fn) {
+  if (isUiMode()) {
+    console.log(`\n[step] ${label}`);
+  }
+
   try {
-    return await fn();
+    const result = await fn();
+
+    if (isUiMode()) {
+      console.log(`[step] ✓ ${label}`);
+    }
+
+    return result;
   } catch (error) {
+    if (isUiMode()) {
+      console.log(`[step] ✗ ${label}`);
+    }
     throw wrapError(label, error);
   }
 }
@@ -22,9 +37,20 @@ export async function step(label, fn) {
  * @param {() => void} fn
  */
 export function check(label, fn) {
+  if (isUiMode()) {
+    console.log(`[check] → ${label}`);
+  }
+
   try {
     fn();
+
+    if (isUiMode()) {
+      console.log(`[check] ✓ ${label}`);
+    }
   } catch (error) {
+    if (isUiMode()) {
+      console.log(`[check] ✗ ${label}`);
+    }
     throw wrapError(label, error);
   }
 }

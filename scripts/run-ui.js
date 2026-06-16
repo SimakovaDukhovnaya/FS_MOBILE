@@ -1,17 +1,15 @@
 #!/usr/bin/env node
-import dotenv from 'dotenv';
 import { spawnSync } from 'child_process';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { applyAndroidEnv } from '../helpers/android-env.js';
 import { verifyTargetDeviceForRun } from '../helpers/android-device.js';
+import { loadProjectEnv, rootDir } from '../helpers/load-env.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const rootDir = path.resolve(__dirname, '..');
 const shell = process.platform === 'win32';
 
-dotenv.config({ path: path.join(rootDir, '.env') });
-dotenv.config({ path: path.join(rootDir, '.env.local'), override: true });
+loadProjectEnv();
 applyAndroidEnv();
 
 process.env.UI_MODE = 'true';

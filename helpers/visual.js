@@ -2,7 +2,17 @@
  * Паузы для UI-режима — чтобы видеть действия в окне эмулятора.
  */
 export function isUiMode() {
-  return process.env.UI_MODE === 'true';
+  const value = (process.env.UI_MODE || '').trim().toLowerCase();
+  return value === 'true' || value === '1' || value === 'yes';
+}
+
+/**
+ * @param {string} message
+ */
+export function uiLog(message) {
+  if (isUiMode()) {
+    console.log(`[UI] ${message}`);
+  }
 }
 
 export function getSlowMo() {
@@ -78,7 +88,7 @@ export async function uiPause(driver, label) {
     return;
   }
   if (label) {
-    console.log(`[UI] ${label} — пауза ${ms}ms`);
+    uiLog(`${label} — пауза ${ms}ms`);
   }
   await driver.pause(ms);
 }
