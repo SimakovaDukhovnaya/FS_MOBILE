@@ -1,6 +1,10 @@
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { loadProjectEnv } from '../helpers/load-env.js';
 import { canRunTests } from '../helpers/env.js';
+import { getActionPause, getSlowMo, isUiMode } from '../helpers/visual.js';
+
+loadProjectEnv();
 import { getAndroidCapabilities } from './capabilities.android.js';
 import {
   appendReport,
@@ -24,7 +28,7 @@ export const config = {
   exclude: [],
   maxInstances: 1,
   capabilities: [getAndroidCapabilities()],
-  logLevel: 'info',
+  logLevel: isUiMode() ? 'warn' : 'info',
   bail: 0,
   waitforTimeout: 10000,
   connectionRetryTimeout: 120000,
@@ -57,6 +61,31 @@ export const config = {
     }
   },
 
+  before: async function () {
+    const expectedPackage = process.env.APP_PACKAGE || 'com.tui.fstravel';
+    const actualPackage = await browser.getCurrentPackage();
+    const udid = browser.capabilities['appium:udid'] || process.env.ANDROID_DEVICE_NAME;
+
+    if (actualPackage !== expectedPackage) {
+      throw new Error(
+        `Appium открыл «${actualPackage}», ожидался «${expectedPackage}» на устройстве ${udid}.\n` +
+          'Проверьте APP_LAUNCH=installed, APP_PACKAGE и что подключён нужный телефон.'
+      );
+    }
+
+    console.log(`[appium] сессия на устройстве ${udid}, package=${actualPackage}`);
+
+    if (isUiMode()) {
+      console.log(
+        `[UI] режим включён — ACTION_PAUSE=${getActionPause()}ms, SLOW_MO=${getSlowMo()}ms`
+      );
+    } else {
+      console.log(
+        '[UI] режим выключен — в .env задайте UI_MODE=true или запускайте с флагом --ui'
+      );
+    }
+  },
+
   onPrepare(_config, capabilities) {
     const cap = capabilities[0] || {};
     initReport({
@@ -75,7 +104,7 @@ export const config = {
 
     let screenshotPath;
 
-    if (error || process.env.UI_MODE === 'true') {
+    if (error || isUiMode()) {
       const shot = await browser.takeScreenshot();
       const name = `${error ? 'fail' : 'ui'}-${Date.now()}.png`;
       screenshotPath = path.join(screenshotsDir, name);

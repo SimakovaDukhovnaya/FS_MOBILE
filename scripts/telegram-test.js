@@ -11,7 +11,6 @@ import { rootDir } from '../helpers/env.js';
 import {
   sendTelegramMessage,
   sendTelegramPhoto,
-  telegramAppiumChannelData,
 } from '../helpers/telegram.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -25,10 +24,7 @@ const stamp = new Date().toISOString().replace('T', ' ').slice(0, 19);
 
 console.log('Отправка в Appium results…');
 
-await sendTelegramMessage(
-  `<b>FSMobile — тест</b>\nВремя: ${stamp}`,
-  telegramAppiumChannelData
-);
+await sendTelegramMessage(`<b>FSMobile — тест</b>\nВремя: ${stamp}`);
 console.log('✓ сообщение отправлено');
 
 const screenshotsDir = path.join(rootDir, 'screenshots');
@@ -44,7 +40,6 @@ if (pngFiles.length > 0 && process.env.TELEGRAM_SEND_PHOTOS !== 'false') {
   await sendTelegramPhoto(
     path.join(screenshotsDir, latest),
     `<b>FSMobile — тест скриншота</b>\n${latest}`,
-    telegramAppiumChannelData,
     'test_screenshot.png'
   );
   console.log(`✓ скриншот отправлен (${latest})`);

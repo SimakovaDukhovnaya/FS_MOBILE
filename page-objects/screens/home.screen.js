@@ -1,4 +1,6 @@
 import { tapAtRatio } from '../../helpers/gestures.js';
+import { idlePause } from '../../helpers/visual.js';
+import { NavBarScreen } from './nav-bar.screen.js';
 import { BaseScreen } from '../base.screen.js';
 
 /** Кнопки тултип-тура на главном экране (по порядку). */
@@ -70,7 +72,7 @@ export class HomeScreen extends BaseScreen {
       // accessibility id пока не задан в APK
     }
 
-    await this.driver.pause(3000);
+    await idlePause(this.driver,3000);
   }
 
   /**
@@ -111,7 +113,7 @@ export class HomeScreen extends BaseScreen {
     for (const label of HOME_TOOLTIP_STEPS) {
       const tap = await this.tapTooltipButton(label, stepTimeout);
       results.push(tap);
-      await this.driver.pause(1500);
+      await idlePause(this.driver,1500);
     }
 
     return results;
@@ -142,7 +144,7 @@ export class HomeScreen extends BaseScreen {
    */
   async openToursTab() {
     const tap = await this.tapTours();
-    await this.driver.pause(1500);
+    await idlePause(this.driver,1500);
     return tap;
   }
 
@@ -151,8 +153,14 @@ export class HomeScreen extends BaseScreen {
    * @returns {Promise<string>}
    */
   async openHotelsTab() {
+    if (!(await this.isHotelsTabActive())) {
+      const navBar = new NavBarScreen();
+      await navBar.ensureSearchTab();
+      await this.waitForLoaded(15000);
+    }
+
     const tap = await this.tapHotels();
-    await this.driver.pause(1500);
+    await idlePause(this.driver, 1500);
     return tap;
   }
 
@@ -238,7 +246,7 @@ export class HomeScreen extends BaseScreen {
 
     const ratio = this.categoryRatios[key];
     const point = await tapAtRatio(this.driver, ratio);
-    await this.driver.pause(1000);
+    await idlePause(this.driver,1000);
     return `tap@(${point.x},${point.y})`;
   }
 
@@ -259,7 +267,7 @@ export class HomeScreen extends BaseScreen {
           return selector;
         }
       }
-      await this.driver.pause(300);
+      await idlePause(this.driver,300);
     }
 
     return null;

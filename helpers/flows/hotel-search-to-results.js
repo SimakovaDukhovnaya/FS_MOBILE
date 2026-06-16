@@ -13,10 +13,16 @@ import {
 /**
  * Таб «Отели» → календарь → гости → «Найти» → выдача.
  *
- * @param {{ daysAhead?: number, nights?: number, skipHotelsTab?: boolean, driver?: import('webdriverio').Browser }} [options]
+ * @param {{ daysAhead?: number, nights?: number, skipHotelsTab?: boolean, waitForCards?: boolean, driver?: import('webdriverio').Browser }} [options]
  */
 export async function hotelSearchToResults(options = {}) {
-  const { daysAhead = 120, nights = 7, skipHotelsTab = false, driver = browser } = options;
+  const {
+    daysAhead = 120,
+    nights = 7,
+    skipHotelsTab = false,
+    waitForCards = true,
+    driver = browser,
+  } = options;
 
   const home = new HomeScreen();
   const passengers = new PassengersScreen();
@@ -58,7 +64,11 @@ export async function hotelSearchToResults(options = {}) {
 
   await uiPause(driver, '«Найти» — выдача отелей');
   const findTap = await hotels.tapFind();
-  await searchResults.waitForResultsLoaded(90000);
+  if (waitForCards) {
+    await searchResults.waitForResultsLoaded(90000);
+  } else {
+    await searchResults.waitForOpened(90000);
+  }
 
   return {
     home,

@@ -1,5 +1,6 @@
 import { CHILD_AGE_OPTIONS, DEFAULT_CHILD_AGE_INDEX } from '../../helpers/child-ages.js';
 import { swipeInElement } from '../../helpers/gestures.js';
+import { idlePause } from '../../helpers/visual.js';
 import { BaseScreen } from '../base.screen.js';
 
 /**
@@ -65,7 +66,7 @@ export class ChildAgeScreen extends BaseScreen {
       } else {
         await swipeInElement(this.driver, wheel, { fromY: 0.58, toY: 0.4, duration: 500 });
       }
-      await this.driver.pause(350);
+      await idlePause(this.driver,350);
     }
 
     this.wheelIndex = targetIndex;
@@ -90,7 +91,7 @@ export class ChildAgeScreen extends BaseScreen {
       [this.elements.applyButton, this.elements.applyByText],
       10000
     );
-    await this.driver.pause(1500);
+    await idlePause(this.driver,1500);
     console.log(`[childAge] нажали «Применить»: ${selector}`);
     return selector;
   }

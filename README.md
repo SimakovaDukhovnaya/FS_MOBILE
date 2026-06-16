@@ -24,13 +24,26 @@ FSMobile/
 - Node.js 20+
 - Android SDK + эмулятор (или физическое устройство)
 - Java 11+
-- Переменные окружения (в `~/.zshrc` или перед запуском):
+- Переменные окружения (в `~/.zshrc`, системных переменных Windows или `.env`):
+
+**macOS / Linux:**
 
 ```bash
 export ANDROID_HOME="$HOME/Library/Android/sdk"
 export ANDROID_SDK_ROOT="$ANDROID_HOME"
 export PATH="$PATH:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator"
 ```
+
+**Windows (PowerShell / CMD):**
+
+```text
+ANDROID_HOME=%LOCALAPPDATA%\Android\Sdk
+ANDROID_SDK_ROOT=%LOCALAPPDATA%\Android\Sdk
+```
+
+Добавьте в PATH: `%ANDROID_HOME%\platform-tools` и `%ANDROID_HOME%\emulator`.
+
+Скрипты `npm run test*` сами подхватывают SDK из стандартных путей, если переменные не заданы.
 
 ## Быстрый старт
 
@@ -93,6 +106,7 @@ emulator -avd <имя_avd>
 **На физическом устройстве** (serial в `.env` → `ANDROID_DEVICE_NAME`):
 
 ```bash
+npm run device:list   # узнать serial подключённого телефона
 npm run test:guest   # выдача туров без авторизации
 npm run test:auth    # авторизация → выдача туров
 npm run test:hotels  # выдача отелей: гость + авторизация
@@ -109,6 +123,35 @@ npm run test:ui:auth
 ```
 
 Appium стартует автоматически через `@wdio/appium-service`.
+
+**Windows:** команды `npm run test*` работают из CMD/PowerShell — без `bash -c` и без лишних кавычек в путях к spec-файлам. Для `npm run setup:android` / `npm run emulator` нужен Git Bash или WSL (это bash-скрипты).
+
+**Несколько разработчиков / телефонов:** `.env` не коммитится — у каждого свой serial в `ANDROID_DEVICE_NAME`. Версию Android можно не указывать: `ANDROID_PLATFORM_VERSION=auto`. Личные переопределения — в `.env.local` (тоже в gitignore).
+
+**Физический телефон:**
+
+```env
+DEVICE_TARGET=phone
+ANDROID_DEVICE_NAME=R83XB0QFJEM
+ANDROID_PLATFORM_VERSION=auto
+APP_LAUNCH=installed
+```
+
+**Эмулятор Android Studio (Pixel 4 XL, API 33 / Android 13):**
+
+1. Android Studio → Device Manager → Create Device → Pixel 4 XL → API 33
+2. Узнать точное имя AVD: `npm run emulator:list`
+3. В `.env`:
+
+```env
+DEVICE_TARGET=emulator
+AVD_NAME=Pixel_4_XL_API_33
+ANDROID_PLATFORM_VERSION=13.0
+APP_LAUNCH=apk
+```
+
+Запуск только эмулятора: `npm run emulator`  
+Тест на эмуляторе с UI: `npm run test:ui` или `npm run test:tk657:ui`
 
 ### Сценарии (spec-файлы)
 
@@ -190,7 +233,9 @@ TELEGRAM_SEND_PHOTOS=true
 | `npm test` | Оба сценария: guest + auth |
 | `npm run test:guest` | Выдача туров без авторизации |
 | `npm run test:auth` | Выдача туров с авторизацией |
-| `npm run test:hotels` | Онбординг → «Отели» → диапазон дат |
+| `npm run test:hotels` | Оба сценария отелей: guest + auth |
+| `npm run test:hotels:guest` | Отели без авторизации |
+| `npm run test:hotels:auth` | Отели с авторизацией через профиль |
 | `npm run test:ui` | UI-режим: guest на эмуляторе |
 | `npm run test:ui:auth` | UI-режим: auth на эмуляторе |
 | `npm run setup:android` | Установка SDK и AVD |

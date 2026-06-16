@@ -128,3 +128,35 @@ export async function swipeInElement(driver, element, options = {}) {
 
   return { x: xPos, yStart, yEnd };
 }
+
+/**
+ * Свайп влево (галерея фото на карточке).
+ *
+ * @param {import('webdriverio').Browser} driver
+ * @param {{ startX?: number, endX?: number, y?: number, duration?: number }} [options]
+ */
+export async function swipeLeft(driver, options = {}) {
+  const { startX = 0.78, endX = 0.22, y = 0.22, duration = 650 } = options;
+  const { width, height } = await driver.getWindowRect();
+  const yPos = Math.round(height * y);
+  const xStart = Math.round(width * startX);
+  const xEnd = Math.round(width * endX);
+
+  await driver.performActions([
+    {
+      type: 'pointer',
+      id: 'finger1',
+      parameters: { pointerType: 'touch' },
+      actions: [
+        { type: 'pointerMove', duration: 0, x: xStart, y: yPos },
+        { type: 'pointerDown', button: 0 },
+        { type: 'pause', duration: 120 },
+        { type: 'pointerMove', duration, x: xEnd, y: yPos },
+        { type: 'pointerUp', button: 0 },
+      ],
+    },
+  ]);
+  await driver.releaseActions();
+
+  return { xStart, xEnd, y: yPos, width, height };
+}
