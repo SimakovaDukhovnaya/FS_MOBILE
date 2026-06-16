@@ -1,15 +1,21 @@
 import path from 'path';
+import os from 'os';
+import fs from 'fs';
 import { fileURLToPath } from 'url';
 import { canRunTests } from '../helpers/env.js';
 import { getAndroidCapabilities } from './capabilities.android.js';
 import {
-  appendReport,
   clearReport,
-  getReport,
+  consumeRunReport,
+  formatFailureCaption,
+  formatSuccessMessage,
   initReport,
+  recordFailure,
+  recordSuccess,
 } from '../helpers/telegram-report.js';
 import {
   isTelegramEnabled,
+  isTelegramOnly,
   sendTelegramMessage,
   sendTelegramPhoto,
 } from '../helpers/telegram.js';
@@ -17,6 +23,26 @@ import {
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const testsDir = path.join(__dirname, '../tests');
 const screenshotsDir = path.join(__dirname, '../screenshots');
+const telegramOnly = isTelegramOnly();
+
+/**
+ * @param {Error | undefined} error
+ * @param {Mocha.Test} test
+ */
+function formatTestError(error, test) {
+  if (!error) {
+    return 'Неизвестная ошибка';
+  }
+
+  if (error.message === 'Timeout') {
+    const timeoutMs = test.timeout?.() ?? test.parent?.timeout?.();
+    return timeoutMs
+      ? `Превышен timeout теста (${timeoutMs} ms)`
+      : 'Превышен timeout теста';
+  }
+
+  return error.message || String(error);
+}
 
 export const config = {
   runner: 'local',
@@ -24,16 +50,16 @@ export const config = {
   exclude: [],
   maxInstances: 1,
   capabilities: [getAndroidCapabilities()],
-  logLevel: 'info',
+  logLevel: telegramOnly ? 'warn' : 'info',
   bail: 0,
   waitforTimeout: 10000,
   connectionRetryTimeout: 120000,
   connectionRetryCount: 2,
   framework: 'mocha',
-  reporters: ['spec'],
+  reporters: telegramOnly ? ['dot'] : ['spec'],
   mochaOpts: {
     ui: 'bdd',
-    timeout: 300000,
+    timeout: Number(process.env.TEST_TIMEOUT_MS) || 900000,
   },
 
   services: [
@@ -57,51 +83,54 @@ export const config = {
     }
   },
 
-  onPrepare(_config, capabilities) {
-    const cap = capabilities[0] || {};
-    initReport({
-      platform: cap.platformName || 'Android',
-      device: cap['appium:deviceName'] || process.env.ANDROID_DEVICE_NAME,
-    });
+  onPrepare() {
+    initReport();
 
     if (isTelegramEnabled()) {
-      console.log('[telegram] отчёты включены → канал Appium results');
+      console.log('[telegram] результат прогона → одно сообщение в Appium results');
     }
   },
 
   afterTest: async function (test, _context, { error, passed }) {
-    const fs = await import('fs');
-    fs.mkdirSync(screenshotsDir, { recursive: true });
+    if (!error && passed) {
+      recordSuccess({
+        title: test.title,
+        parentTitle: test.parent?.title,
+      });
+      return;
+    }
 
-    let screenshotPath;
+    if (!error) {
+      return;
+    }
 
-    if (error || process.env.UI_MODE === 'true') {
+    /** @type {string | null} */
+    let screenshotPath = null;
+    let tempScreenshot = false;
+
+    try {
       const shot = await browser.takeScreenshot();
-      const name = `${error ? 'fail' : 'ui'}-${Date.now()}.png`;
-      screenshotPath = path.join(screenshotsDir, name);
-      fs.writeFileSync(screenshotPath, shot, 'base64');
-      console.log(`[screenshot] ${screenshotPath}`);
-    }
-
-    const status = passed && !error ? '🟢 passed' : '❌ failed';
-    let reportBlock = `\n<b>${test.title}</b>\n${status}`;
-
-    if (error?.message) {
-      reportBlock += `\n<code>${escapeHtml(error.message.slice(0, 500))}</code>`;
-    }
-
-    appendReport(reportBlock);
-
-    if (isTelegramEnabled() && error && screenshotPath) {
-      try {
-        await sendTelegramPhoto(
-          screenshotPath,
-          `<b>${escapeHtml(test.title)}</b>\n${escapeHtml(error.message?.slice(0, 300) || 'failed')}`
-        );
-      } catch (telegramError) {
-        console.warn('[telegram] не удалось отправить скриншот:', telegramError.message);
+      if (telegramOnly) {
+        screenshotPath = path.join(os.tmpdir(), `fsmobile-fail-${Date.now()}.png`);
+        fs.writeFileSync(screenshotPath, shot, 'base64');
+        tempScreenshot = true;
+      } else {
+        fs.mkdirSync(screenshotsDir, { recursive: true });
+        screenshotPath = path.join(screenshotsDir, `fail-${Date.now()}.png`);
+        fs.writeFileSync(screenshotPath, shot, 'base64');
+        console.log(`[screenshot] ${screenshotPath}`);
       }
+    } catch (screenshotError) {
+      console.warn('[telegram] скриншот недоступен:', screenshotError.message);
     }
+
+    recordFailure({
+      title: test.title,
+      parentTitle: test.parent?.title,
+      message: formatTestError(error, test),
+      screenshotPath,
+      tempScreenshot,
+    });
   },
 
   onComplete: async function () {
@@ -110,23 +139,43 @@ export const config = {
       return;
     }
 
+    const { failure, successes } = consumeRunReport();
+
+    if (failure) {
+      try {
+        if (
+          failure.screenshotPath &&
+          fs.existsSync(failure.screenshotPath) &&
+          process.env.TELEGRAM_SEND_PHOTOS !== 'false'
+        ) {
+          await sendTelegramPhoto(failure.screenshotPath, formatFailureCaption(failure));
+        } else {
+          await sendTelegramMessage(formatFailureCaption(failure));
+        }
+      } catch (telegramError) {
+        console.warn('[telegram] не удалось отправить отчёт о падении:', telegramError.message);
+      } finally {
+        if (
+          failure.tempScreenshot &&
+          failure.screenshotPath &&
+          fs.existsSync(failure.screenshotPath)
+        ) {
+          fs.unlinkSync(failure.screenshotPath);
+        }
+      }
+
+      return;
+    }
+
+    if (successes.length === 0) {
+      console.warn('[telegram] нет данных прогона — сообщение не отправлено');
+      return;
+    }
+
     try {
-      await sendTelegramMessage(getReport());
+      await sendTelegramMessage(formatSuccessMessage(successes));
     } catch (telegramError) {
-      console.warn('[telegram] не удалось отправить отчёт:', telegramError.message);
-    } finally {
-      clearReport();
+      console.warn('[telegram] не удалось отправить отчёт об успехе:', telegramError.message);
     }
   },
 };
-
-/**
- * @param {string} value
- * @returns {string}
- */
-function escapeHtml(value) {
-  return value
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;');
-}

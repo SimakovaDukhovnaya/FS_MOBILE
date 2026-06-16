@@ -9,6 +9,7 @@ screenshots/*
 logs/
 allure-results/
 allure-report/
+.wdio-telegram-report.json
 
 # APK не коммитим по умолчанию (положите файл локально в artifacts/)
 artifacts/*.apk

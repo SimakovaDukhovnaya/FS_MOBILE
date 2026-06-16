@@ -10,8 +10,8 @@ source "$SCRIPT_DIR/android-env.sh"
 cd "$PROJECT_DIR"
 
 export UI_MODE=true
-export SLOW_MO="${SLOW_MO:-1500}"
-export ACTION_PAUSE="${ACTION_PAUSE:-800}"
+export SLOW_MO="${SLOW_MO:-400}"
+export ACTION_PAUSE="${ACTION_PAUSE:-200}"
 
 SPEC="${1:-./tests/search/search-results-guest.spec.js}"
 

@@ -21,6 +21,7 @@ export async function hotelSearchToCard(options = {}) {
 
   await uiPause(driver, 'выдача — тег «Отели» с лупой');
   const hotelsSearchTagTap = await searchResults.tapHotelsSearchTag();
+  await searchResults.waitForHotelsSearchOpened(45000);
   await searchResults.waitForResultsLoaded(90000);
 
   await uiPause(driver, 'выдача — первая карточка отеля');

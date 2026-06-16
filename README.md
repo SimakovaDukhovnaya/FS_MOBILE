@@ -172,14 +172,21 @@ API_TOKEN=...
 
 Токены и `chat_id` — в `helpers/telegram.constants.js`.
 
-Все уведомления (отчёт и скриншоты при падении) идут **только** в канал **Appium results**.
+**Только один канал — Appium results.** Раньше итоговый отчёт уходил ещё в общий канал funsun-mobile (топик 2) — это убрано.
 
 В `.env`:
 
 ```env
 TELEGRAM_ENABLED=true
+TELEGRAM_ONLY=true
 TELEGRAM_SEND_PHOTOS=true
 ```
+
+При `TELEGRAM_ONLY=true` в Telegram уходит **одно сообщение за прогон**:
+- **успех** — текст «Тест пройден успешно» + название suite и теста;
+- **падение** — скрин + «Тест не успешен» + причина.
+
+Без шапки FSMobile/Platform/Device.
 
 Проверка связи: `npm run telegram:test`
 

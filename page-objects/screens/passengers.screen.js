@@ -1,3 +1,4 @@
+import { idlePause } from '../../helpers/visual.js';
 import { BaseScreen } from '../base.screen.js';
 
 /**
@@ -53,7 +54,7 @@ export class PassengersScreen extends BaseScreen {
       ],
       10000
     );
-    await this.driver.pause(1500);
+    await idlePause(this.driver,1500);
     console.log(`[passengers] нажали «Добавить ребёнка»: ${selector}`);
     return selector;
   }
@@ -69,7 +70,7 @@ export class PassengersScreen extends BaseScreen {
       [this.elements.applyButton, this.elements.applyByText],
       10000
     );
-    await this.driver.pause(1500);
+    await idlePause(this.driver,1500);
     console.log(`[passengers] нажали «Применить»: ${selector}`);
     return selector;
   }
@@ -79,6 +80,6 @@ export class PassengersScreen extends BaseScreen {
    */
   async waitForDismissed(timeout = 15000) {
     await this.waitForAllHidden([this.elements.modal], timeout);
-    await this.driver.pause(500);
+    await idlePause(this.driver,500);
   }
 }

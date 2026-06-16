@@ -1,7 +1,8 @@
 import fs from 'fs';
-import {
-  telegramAppiumChannelData,
-} from './telegram.constants.js';
+import { telegramAppiumChannelData } from './telegram.constants.js';
+
+/** Единственный канал для всех уведомлений FSMobile. */
+const TELEGRAM_CHANNEL = telegramAppiumChannelData;
 
 /**
  * @returns {boolean}
@@ -11,8 +12,13 @@ export function isTelegramEnabled() {
 }
 
 /**
- * @typedef {{ bot_token: string, chat_id: string, message_thread_id?: number | string }} TelegramChannel
+ * Отчёт только в Telegram (без spec-reporter и screenshots/ на диске).
+ *
+ * @returns {boolean}
  */
+export function isTelegramOnly() {
+  return isTelegramEnabled() && process.env.TELEGRAM_ONLY !== 'false';
+}
 
 /**
  * @param {string} token
@@ -24,11 +30,10 @@ function normalizeBotToken(token) {
 
 /**
  * @param {string} endPoint
- * @param {TelegramChannel} channelData
  * @param {RequestInit} init
  */
-async function telegramRequest(endPoint, channelData, init) {
-  const token = normalizeBotToken(channelData.bot_token);
+async function telegramRequest(endPoint, init) {
+  const token = normalizeBotToken(TELEGRAM_CHANNEL.bot_token);
   const url = `https://api.telegram.org/${token}/${endPoint}`;
   const response = await fetch(url, init);
 
@@ -42,37 +47,30 @@ async function telegramRequest(endPoint, channelData, init) {
 
 /**
  * @param {string} text
- * @param {TelegramChannel} [channelData]
  */
-export async function sendTelegramMessage(text, channelData = telegramAppiumChannelData) {
+export async function sendTelegramMessage(text) {
   if (!isTelegramEnabled()) {
     return null;
   }
 
   const form = new FormData();
-  form.append('chat_id', channelData.chat_id);
+  form.append('chat_id', TELEGRAM_CHANNEL.chat_id);
   form.append('text', text.slice(0, 4096));
   form.append('parse_mode', 'HTML');
 
-  if (channelData.message_thread_id) {
-    form.append('message_thread_id', String(channelData.message_thread_id));
-  }
-
-  const result = await telegramRequest('sendMessage', channelData, { method: 'POST', body: form });
-  console.log('[telegram] сообщение отправлено в Appium results');
+  const result = await telegramRequest('sendMessage', { method: 'POST', body: form });
+  console.log('[telegram] сообщение → Appium results');
   return result;
 }
 
 /**
  * @param {string} filePath
  * @param {string} [caption]
- * @param {TelegramChannel} [channelData]
  * @param {string} [fileName]
  */
 export async function sendTelegramPhoto(
   filePath,
   caption = '',
-  channelData = telegramAppiumChannelData,
   fileName = 'error_screenshot.png'
 ) {
   if (!isTelegramEnabled()) {
@@ -89,7 +87,7 @@ export async function sendTelegramPhoto(
 
   const buffer = fs.readFileSync(filePath);
   const form = new FormData();
-  form.append('chat_id', channelData.chat_id);
+  form.append('chat_id', TELEGRAM_CHANNEL.chat_id);
   form.append('photo', new Blob([buffer], { type: 'image/png' }), fileName);
 
   if (caption) {
@@ -97,8 +95,8 @@ export async function sendTelegramPhoto(
     form.append('parse_mode', 'HTML');
   }
 
-  const result = await telegramRequest('sendPhoto', channelData, { method: 'POST', body: form });
-  console.log('[telegram] скриншот отправлен в Appium results');
+  const result = await telegramRequest('sendPhoto', { method: 'POST', body: form });
+  console.log('[telegram] скриншот → Appium results');
   return result;
 }
 

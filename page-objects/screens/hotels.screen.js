@@ -1,12 +1,13 @@
 import { tapAtRatio } from '../../helpers/gestures.js';
+import { idlePause } from '../../helpers/visual.js';
 import { BaseScreen } from '../base.screen.js';
 
 /**
  * Экран поиска отелей (таб «Отели»).
  */
 export class HotelsScreen extends BaseScreen {
-  /** Поле дат (как у туров — левая часть строки) */
-  dateInputRatio = { x: 0.28, y: 0.4 };
+  /** Поле диапазона дат hotel-only (заезд — выезд) */
+  dateInputRatio = { x: 0.5, y: 0.4 };
   guestsInputRatio = { x: 0.78, y: 0.4 };
   findButtonRatio = { x: 0.5, y: 0.88 };
 
@@ -14,6 +15,12 @@ export class HotelsScreen extends BaseScreen {
     return {
       loader: 'android=new UiSelector().className("android.widget.ProgressBar")',
       hotelsTab: 'android=new UiSelector().text("Отели")',
+      dateRangeField: [
+        'android=new UiSelector().textContains("Заезд")',
+        'android=new UiSelector().textContains("Выезд")',
+        '~hotelDateRange',
+        '~hotelDates',
+      ],
       dateInputGeneric: 'android=new UiSelector().textMatches(".*(янв|фев|мар|апр|май|июн|июл|авг|сен|окт|ноя|дек).*")',
       whoTravelsView: '~whoTravelsView',
       whoTravelsAdults: '~whoTravelsAdults',
@@ -37,7 +44,7 @@ export class HotelsScreen extends BaseScreen {
       // без лоадера
     }
 
-    await this.driver.pause(1500);
+    await idlePause(this.driver,1500);
   }
 
   /** @returns {Promise<boolean>} */
@@ -50,18 +57,26 @@ export class HotelsScreen extends BaseScreen {
     return packageName === (process.env.APP_PACKAGE || 'com.tui.fstravel');
   }
 
-  /** @returns {Promise<string>} */
+  /** Открывает hotel-only календарь диапазона (не туровый «Когда?»). */
   async openCalendar() {
+    const rangeSelector = await this._findByText(this.elements.dateRangeField, 5000);
+
+    if (rangeSelector) {
+      await this.click(rangeSelector);
+      await idlePause(this.driver,1500);
+      return rangeSelector;
+    }
+
     const textSelector = await this._findByText([this.elements.dateInputGeneric], 5000);
 
     if (textSelector) {
       await this.click(textSelector);
-      await this.driver.pause(1500);
+      await idlePause(this.driver,1500);
       return textSelector;
     }
 
     const point = await tapAtRatio(this.driver, this.dateInputRatio);
-    await this.driver.pause(1500);
+    await idlePause(this.driver,1500);
     return `tap@(${point.x},${point.y})`;
   }
 
@@ -80,12 +95,12 @@ export class HotelsScreen extends BaseScreen {
 
     if (selector) {
       await this.click(selector);
-      await this.driver.pause(1500);
+      await idlePause(this.driver,1500);
       return selector;
     }
 
     const point = await tapAtRatio(this.driver, this.guestsInputRatio);
-    await this.driver.pause(1500);
+    await idlePause(this.driver,1500);
     return `tap@(${point.x},${point.y})`;
   }
 
@@ -96,12 +111,12 @@ export class HotelsScreen extends BaseScreen {
         [this.elements.findHotels, this.elements.findByText],
         8000
       );
-      await this.driver.pause(1500);
+      await idlePause(this.driver,1500);
       console.log(`[hotels] нажали «Найти»: ${selector}`);
       return selector;
     } catch {
       const point = await tapAtRatio(this.driver, this.findButtonRatio);
-      await this.driver.pause(1500);
+      await idlePause(this.driver,1500);
       console.log(`[hotels] «Найти» по координатам: (${point.x},${point.y})`);
       return `tap@(${point.x},${point.y})`;
     }
@@ -124,7 +139,7 @@ export class HotelsScreen extends BaseScreen {
           return selector;
         }
       }
-      await this.driver.pause(300);
+      await idlePause(this.driver,300);
     }
 
     return null;

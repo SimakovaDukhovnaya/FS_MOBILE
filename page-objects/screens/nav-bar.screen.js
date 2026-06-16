@@ -11,12 +11,40 @@ export class NavBarScreen extends BaseScreen {
   /** Поиск — крайний левый таб */
   searchTabRatio = { x: 0.1, y: 0.955 };
 
+  /** Поддержка — 4-й таб слева */
+  supportTabRatio = { x: 0.7, y: 0.955 };
+
   get elements() {
     return {
       profileTab: '~navBar_Профиль',
       profileByText: 'android=new UiSelector().text("Профиль")',
       searchTab: '~navBar_Поиск',
+      searchByText: 'android=new UiSelector().text("Поиск")',
+      supportByText: 'android=new UiSelector().text("Поддержка")',
     };
+  }
+
+  /**
+   * @returns {Promise<boolean>}
+   */
+  async isSupportScreen() {
+    if (!(await this.isDisplayed(this.elements.supportByText, 1500))) {
+      return false;
+    }
+
+    const source = (await this.driver.getPageSource()).toLowerCase();
+    return !source.includes('заезд') && !source.includes('выезд') && !source.includes('hotelcard');
+  }
+
+  /**
+   * @returns {Promise<string>}
+   */
+  async ensureSearchTab() {
+    if (await this.isSupportScreen()) {
+      console.warn('[navBar] обнаружен экран «Поддержка» — возвращаемся на «Поиск»');
+    }
+
+    return this.openSearch();
   }
 
   /**

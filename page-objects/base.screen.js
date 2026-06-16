@@ -1,4 +1,4 @@
-import { getSlowMo, uiPause } from '../helpers/visual.js';
+import { getIdlePause, getSlowMo, uiPause } from '../helpers/visual.js';
 
 /** @typedef {import('webdriverio').Browser} Browser */
 /** @typedef {import('webdriverio').ChainablePromiseElement} ChainablePromiseElement */
@@ -96,7 +96,7 @@ export class BaseScreen {
           return selector;
         }
       }
-      await this.driver.pause(300);
+      await this.driver.pause(getIdlePause(300));
     }
 
     throw new Error(`Ни один элемент не появился за ${timeout}ms: ${selectors.join(' | ')}`);
@@ -135,7 +135,7 @@ export class BaseScreen {
         return;
       }
 
-      await this.driver.pause(300);
+      await this.driver.pause(getIdlePause(300));
     }
 
     throw new Error(`Экран не закрылся за ${timeout}ms — кнопка всё ещё видна`);
