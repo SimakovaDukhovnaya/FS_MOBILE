@@ -76,30 +76,45 @@ export class HomeScreen extends BaseScreen {
   }
 
   /**
+   * @param {{ strict?: boolean }} [options]
    * @returns {Promise<boolean>}
    */
-  async isLoaded() {
+  async isLoaded({ strict = false } = {}) {
     if (await this.isDisplayed(this.elements.root, 2000)) {
       return true;
     }
 
+    if (await this.isDisplayed(this.elements.toursTab, 2000)) {
+      return true;
+    }
+
+    if (await this.isDisplayed(this.elements.hotelsTab, 2000)) {
+      return true;
+    }
+
+    for (const label of HOME_TOOLTIP_STEPS) {
+      if (await this.isDisplayed(this.elements[`tooltip_${label}`], 800)) {
+        return true;
+      }
+    }
+
+    if (strict) {
+      return false;
+    }
+
+    // RN без a11y: MainActivity и нет лоадера — главный экран после онбординга
     const packageName = await this.driver.getCurrentPackage();
     if (packageName !== (process.env.APP_PACKAGE || 'com.tui.fstravel')) {
       return false;
     }
 
     const activity = await this.driver.getCurrentActivity();
-    if (!activity) {
+    if (!activity?.includes('MainActivity')) {
       return false;
     }
 
     const loader = await this.$(this.elements.loader);
-    if (await loader.isDisplayed().catch(() => false)) {
-      return false;
-    }
-
-    const { width, height } = await this.driver.getWindowRect();
-    return width > 100 && height > 100;
+    return !(await loader.isDisplayed().catch(() => false));
   }
 
   /**

@@ -1,5 +1,7 @@
-import { createHash } from 'node:crypto';
-import { tapAtRatio } from '../../helpers/gestures.js';
+import { tapCoordinateSets } from '../../config/tap-coordinates.js';
+import { tapAtPixel } from '../../helpers/gestures.js';
+import { ratioPoints } from '../../helpers/tap-fallbacks.js';
+import { uiPause } from '../../helpers/visual.js';
 import { BaseScreen } from '../base.screen.js';
 
 const CONTINUE_LABEL = 'Продолжить';
@@ -7,18 +9,10 @@ const CONTINUE_LABEL = 'Продолжить';
 /**
  * Экран выбора региона (Fun&Sun).
  *
- * В APK тексты не попадают в accessibility tree (React Native без labels),
- * поэтому кнопка «Продолжить» нажимается по координатам экрана.
+ * RN не отдаёт тексты в UiAutomator — «Продолжить» жмём по координатам.
+ * Успех = экран локали закрылся (виден онбординг или главный экран).
  */
 export class LocaleScreen extends BaseScreen {
-  /** Кнопка «Продолжить» внизу экрана (1440x3040, empiric) */
-  continueButtonRatio = { x: 0.5, y: 0.955 };
-  continueButtonFallbackRatios = [
-    { x: 0.5, y: 0.955 },
-    { x: 0.5, y: 0.92 },
-    { x: 0.5, y: 0.88 },
-  ];
-
   get elements() {
     return {
       loader: 'android=new UiSelector().className("android.widget.ProgressBar")',
@@ -28,10 +22,14 @@ export class LocaleScreen extends BaseScreen {
   }
 
   /**
-   * Ждём окончания сплэша (ProgressBar) и отрисовки RN-экрана.
    * @param {number} [timeout]
    */
-  async waitForLoaded(timeout = 90000) {
+  async waitForReady(timeout = 90000) {
+    if (await this.isDismissed()) {
+      console.log('[locale] экран локали уже пройден');
+      return;
+    }
+
     const loader = await this.$(this.elements.loader);
 
     try {
@@ -39,45 +37,96 @@ export class LocaleScreen extends BaseScreen {
         await loader.waitForDisplayed({ reverse: true, timeout });
       }
     } catch {
-      // лоадер мог не появиться — продолжаем
+      // лоадер мог не появиться
     }
 
-    // RN рисует UI без text/content-desc в UiAutomator
     await this.driver.pause(3000);
+    console.log('[locale] готов к тапу «Продолжить»');
   }
 
-  /** @returns {Promise<string>} */
-  async _getScreenHash() {
-    const png = await this.driver.takeScreenshot();
-    return createHash('md5').update(png).digest('hex');
+  /** @deprecated используйте waitForReady */
+  async waitForLoaded(timeout = 90000) {
+    return this.waitForReady(timeout);
+  }
+
+  /**
+   * Экран локали закрыт — виден онбординг или главный экран.
+   *
+   * @returns {Promise<boolean>}
+   */
+  async isDismissed() {
+    const { OnboardingScreen } = await import('./onboarding.screen.js');
+    const onboarding = new OnboardingScreen();
+
+    if (await onboarding.isStartVisible()) {
+      return true;
+    }
+
+    const source = (await this.driver.getPageSource()).toLowerCase();
+    if (source.includes('начать')) {
+      return true;
+    }
+
+    const { HomeScreen } = await import('./home.screen.js');
+    const home = new HomeScreen();
+
+    if (await home.isLoaded({ strict: true })) {
+      return true;
+    }
+
+    if (source.includes('найти тур') || source.includes('куда летим')) {
+      return true;
+    }
+
+    return false;
   }
 
   /**
    * @param {number} [timeout]
+   * @returns {Promise<string>}
    */
   async tapContinue(timeout = 15000) {
+    if (await this.isDismissed()) {
+      console.log('[locale] «Продолжить» — экран локали уже пройден');
+      return 'already-dismissed';
+    }
+
+    await uiPause(this.driver, 'экран локали — «Продолжить»');
+
     const textSelector = await this._findContinueByText(timeout);
     if (textSelector) {
       await this.click(textSelector);
+      await this._waitDismissedAfterTap('текст');
       return textSelector;
     }
 
-    const before = await this._getScreenHash();
+    const points = await ratioPoints(this.driver, tapCoordinateSets.localeContinue.ratios);
 
-    for (const ratio of this.continueButtonFallbackRatios) {
-      const point = await tapAtRatio(this.driver, ratio);
-      await this.driver.pause(1500);
+    for (const point of points) {
+      await tapAtPixel(this.driver, point.x, point.y);
+      console.log(`[locale] тап «Продолжить» @(${point.x},${point.y})`);
 
-      const after = await this._getScreenHash();
-      if (before !== after) {
-        console.log(`[locale] «Продолжить» сработало @(${point.x},${point.y})`);
+      try {
+        await this._waitDismissedAfterTap(`@(${point.x},${point.y})${point.note ? ` — ${point.note}` : ''}`);
         return `tap@(${point.x},${point.y})`;
+      } catch {
+        console.log(`[locale] @(${point.x},${point.y}) — экран локали не закрылся, следующая точка`);
       }
-
-      console.log(`[locale] тап @(${point.x},${point.y}) — экран не сменился, пробуем дальше`);
     }
 
-    throw new Error('Не удалось нажать «Продолжить» — экран не сменился');
+    throw new Error('Не удалось нажать «Продолжить» — экран локали не закрылся');
+  }
+
+  /**
+   * @param {string} note
+   */
+  async _waitDismissedAfterTap(note) {
+    await this.driver.waitUntil(async () => this.isDismissed(), {
+      timeout: 15000,
+      interval: 500,
+      timeoutMsg: 'Экран локали не закрылся после «Продолжить»',
+    });
+    console.log(`[locale] «Продолжить» ${note} — экран локали закрыт`);
   }
 
   /**
@@ -100,11 +149,19 @@ export class LocaleScreen extends BaseScreen {
   }
 
   /**
-   * После тапа ждём переход (следующий онбординг-экран).
    * @param {number} [timeout]
    */
-  async waitForDismissed(timeout = 15000) {
-    await this.driver.pause(2000);
+  async waitForDismissed(timeout = 20000) {
+    if (await this.isDismissed()) {
+      console.log('[locale] переход после «Продолжить» завершён');
+      return;
+    }
+
+    await this.driver.waitUntil(async () => this.isDismissed(), {
+      timeout,
+      interval: 500,
+      timeoutMsg: 'Экран локали не закрылся после «Продолжить»',
+    });
 
     const loader = await this.$(this.elements.loader);
     try {
@@ -116,5 +173,6 @@ export class LocaleScreen extends BaseScreen {
     }
 
     await this.driver.pause(1500);
+    console.log('[locale] переход после «Продолжить» завершён');
   }
 }

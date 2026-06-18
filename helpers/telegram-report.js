@@ -85,16 +85,6 @@ export function clearReport() {
   }
 }
 
-/** @deprecated */
-export function consumeFailureReport() {
-  return consumeRunReport().failure;
-}
-
-/** @deprecated */
-export function consumeSuccessReports() {
-  return consumeRunReport().successes;
-}
-
 /**
  * @param {string} value
  * @returns {string}
@@ -111,18 +101,124 @@ function escapeHtml(value) {
  * @returns {string}
  */
 export function formatFailureCaption(failure) {
-  const parts = ['❌ <b>Тест не успешен</b>'];
+  return formatFailureBody(failure, 1020);
+}
+
+/**
+ * Полный текст ошибки для отдельного сообщения в Telegram (до 4096 символов).
+ *
+ * @param {{ title: string, parentTitle?: string, message?: string }} failure
+ * @returns {string}
+ */
+export function formatFailureMessage(failure) {
+  return formatFailureBody(failure, 4000);
+}
+
+/**
+ * Plain-text fallback без HTML — если Telegram не принял разметку.
+ *
+ * @param {{ title: string, parentTitle?: string, message?: string }} failure
+ * @returns {string}
+ */
+export function formatFailurePlain(failure) {
+  const { stepName, error } = parseFailureMessage(failure.message?.trim() || '');
+  const lines = ['❌ Тест не успешен'];
 
   if (failure.parentTitle) {
-    parts.push(`\n<b>${escapeHtml(failure.parentTitle)}</b>`);
+    lines.push('', failure.parentTitle);
   }
 
-  parts.push(`\n<b>${escapeHtml(failure.title)}</b>`);
+  lines.push(failure.title);
 
-  const message = failure.message?.trim() || 'Причина не указана';
-  parts.push(`\n\n<code>${escapeHtml(message.slice(0, 900))}</code>`);
+  if (stepName) {
+    lines.push('', `Шаг: ${stepName}`);
+  }
 
-  return parts.join('');
+  lines.push('', 'Ошибка:', error);
+
+  return lines.join('\n').slice(0, 4000);
+}
+
+/**
+ * Короткая причина падения для Telegram — без стека и служебного шума WDIO.
+ *
+ * @param {string} raw
+ * @returns {string}
+ */
+function extractConciseError(raw) {
+  let text = raw.trim();
+  if (!text) {
+    return 'Причина не указана';
+  }
+
+  text = text
+    .replace(/^waitUntil condition failed[^:]*:\s*/i, '')
+    .replace(/^Error:\s*/i, '');
+
+  const withoutStep = text.replace(/^\[[^\]]+\]\s*/, '');
+  const lines = withoutStep
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+  const skip = (line) =>
+    /^at\s/.test(line) ||
+    /^Expected:/i.test(line) ||
+    /^Received:/i.test(line) ||
+    /^Трассировка:/i.test(line) ||
+    /^waiting for/i.test(line) ||
+    /^WebDriver/i.test(line) ||
+    /^unknown error/i.test(line);
+
+  const meaningful = lines.filter((line) => !skip(line));
+  const first = (meaningful[0] ?? lines[0] ?? text).replace(/^Error:\s*/i, '');
+
+  return first.slice(0, 500);
+}
+
+/**
+ * @param {string} raw
+ * @returns {{ stepName?: string, error: string }}
+ */
+function parseFailureMessage(raw) {
+  const text = raw.trim() || 'Причина не указана';
+  const stepMatch = text.match(/^\[([^\]]+)\]\s*([\s\S]*)$/);
+
+  if (stepMatch) {
+    return {
+      stepName: stepMatch[1],
+      error: extractConciseError(stepMatch[2]),
+    };
+  }
+
+  return { error: extractConciseError(text) };
+}
+
+/**
+ * @param {{ title: string, parentTitle?: string, message?: string }} failure
+ * @param {number} maxLen
+ * @returns {string}
+ */
+function formatFailureBody(failure, maxLen) {
+  const { stepName, error } = parseFailureMessage(failure.message?.trim() || '');
+
+  const header = [
+    '❌ <b>Тест не успешен</b>',
+    failure.parentTitle ? `\n\n<b>${escapeHtml(failure.parentTitle)}</b>` : '',
+    `\n<b>${escapeHtml(failure.title)}</b>`,
+    stepName ? `\n\n<b>Шаг:</b> ${escapeHtml(stepName)}` : '',
+    '\n\n<b>Ошибка:</b>\n<pre>',
+  ].join('');
+
+  const footer = '</pre>';
+  const maxBodyLen = Math.max(80, maxLen - header.length - footer.length);
+  let safeBody = escapeHtml(error);
+
+  if (safeBody.length > maxBodyLen) {
+    safeBody = `${safeBody.slice(0, maxBodyLen - 1)}…`;
+  }
+
+  return `${header}${safeBody}${footer}`;
 }
 
 /**

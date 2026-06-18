@@ -193,18 +193,20 @@ export class CalendarScreen extends BaseScreen {
     await this.driver.pause(1500);
   }
 
-  async waitForDateInFooter(targetDate, timeoutMs = 5000) {
+  async waitForDateInFooter(targetDate, timeoutMs = 15000) {
     const day = String(targetDate.getDate());
     const genitive = formatRuDayMonthGenitive(targetDate).toLowerCase();
     const shortLabel = formatRuDayMonth(targetDate).toLowerCase();
+    const monthPart = genitive.split(' ').slice(1).join(' ');
 
     await this.driver.waitUntil(
       async () => {
         const source = await this.driver.getPageSource();
         const normalized = source.toLowerCase();
         return (
-          (normalized.includes(day) && normalized.includes(genitive.split(' ')[1])) ||
-          normalized.includes(shortLabel)
+          normalized.includes(genitive) ||
+          normalized.includes(shortLabel) ||
+          (normalized.includes(day) && monthPart && normalized.includes(monthPart))
         );
       },
       {

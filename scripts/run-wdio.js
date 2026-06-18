@@ -6,6 +6,7 @@ import { applyAndroidEnv } from '../helpers/android-env.js';
 import { verifyTargetDeviceForRun } from '../helpers/android-device.js';
 import { loadProjectEnv, rootDir } from '../helpers/load-env.js';
 import { getActionPause, getSlowMo, isUiMode } from '../helpers/visual.js';
+import { applySuiteRunNameFromSpecs } from '../helpers/testit-run-name.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -31,6 +32,8 @@ if (specs.length === 0) {
   console.error('Usage: node scripts/run-wdio.js [--ui] <spec> [...spec]');
   process.exit(1);
 }
+
+applySuiteRunNameFromSpecs(specs);
 
 if (isUiMode()) {
   console.log(

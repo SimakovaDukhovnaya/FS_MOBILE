@@ -1,5 +1,7 @@
-import { swipeLeft } from '../../helpers/gestures.js';
-import { idlePause } from '../../helpers/visual.js';
+import { tapCoordinateSets } from '../../config/tap-coordinates.js';
+import { swipeLeft, tapAtPixel } from '../../helpers/gestures.js';
+import { ratioPoints, tapUntilSuccess } from '../../helpers/tap-fallbacks.js';
+import { idlePause, uiPause } from '../../helpers/visual.js';
 import { BaseScreen } from '../base.screen.js';
 
 /**
@@ -8,6 +10,9 @@ import { BaseScreen } from '../base.screen.js';
 export class HotelCardScreen extends BaseScreen {
   /** Область галереи фото — верх экрана */
   photoGalleryRatio = { startX: 0.78, endX: 0.22, y: 0.22 };
+
+  /** @deprecated — используйте tapCoordinateSets.chooseRoomButton */
+  chooseRoomButtonRatio = { x: 0.5, y: 0.885 };
 
   get elements() {
     return {
@@ -26,8 +31,8 @@ export class HotelCardScreen extends BaseScreen {
       hotelTitle: '~hotelTitle',
       bookButton: 'android=new UiSelector().textContains("Забронировать")',
       chooseRoom: [
+        'android=new UiSelector().text("Выбрать номер")',
         'android=new UiSelector().textContains("Выбрать номер")',
-        'android=new UiSelector().textContains("Выбор номера")',
       ],
       seeAllRooms: 'android=new UiSelector().textContains("Посмотреть всё")',
       copyAddress: 'android=new UiSelector().textContains("Скопировать адрес")',
@@ -357,18 +362,199 @@ export class HotelCardScreen extends BaseScreen {
   }
 
   /**
+   * @param {string} text
+   * @param {number} [minYRatio]
+   * @returns {Promise<import('webdriverio').ChainablePromiseElement | null>}
+   */
+  async _findBottomTextElement(text, minYRatio = 0.65) {
+    const { height } = await this.driver.getWindowRect();
+    const minY = Math.round(height * minYRatio);
+    const candidates = await this.driver.$$(`android=new UiSelector().textContains("${text}")`);
+
+    /** @type {{ element: import('webdriverio').ChainablePromiseElement, y: number } | null} */
+    let best = null;
+
+    for (const element of candidates) {
+      if (!(await element.isDisplayed().catch(() => false))) {
+        continue;
+      }
+
+      const location = await element.getLocation();
+      if (location.y < minY) {
+        continue;
+      }
+
+      if (!best || location.y > best.y) {
+        best = { element, y: location.y };
+      }
+    }
+
+    return best?.element ?? null;
+  }
+
+  /**
+   * @returns {Promise<boolean>}
+   */
+  async _isRoomSelectOpened() {
+    const { HotelRoomSelectScreen } = await import('./hotel-room-select.screen.js');
+    const roomSelect = new HotelRoomSelectScreen();
+    return roomSelect.isOpened();
+  }
+
+  /**
+   * Прокрутка к низу карточки — только если sticky-кнопка не видна.
+   *
+   * @param {number} [maxSwipes]
+   */
+  async _scrollToCardBottom(maxSwipes = 4) {
+    for (let attempt = 0; attempt < maxSwipes; attempt += 1) {
+      if (await this._findChooseRoomStickyButton(0.72)) {
+        return true;
+      }
+
+      await this._scrollCardContent();
+    }
+
+    return false;
+  }
+
+  /**
+   * Экран/шит «Выбор перелёта» — не строка на карточке тура.
+   *
+   * @returns {Promise<boolean>}
+   */
+  async _isFlightSelectOpened() {
+    const source = (await this.driver.getPageSource()).toLowerCase();
+    if (!source.includes('выбор перел')) {
+      return false;
+    }
+
+    // На карточке тура видны и перелёт, и sticky «Выбрать номер»
+    if (source.includes('выбрать номер') || source.includes('вот что нашли')) {
+      return false;
+    }
+
+    return true;
+  }
+
+  /**
+   * @returns {Promise<boolean>}
+   */
+  async _isChooseRoomSuccess() {
+    if (await this._isFlightSelectOpened()) {
+      return true;
+    }
+
+    return this._isRoomSelectOpened();
+  }
+
+  /**
+   * Самая нижняя кнопка «Выбрать номер» (sticky footer), не «Выбор перелёта».
+   *
+   * @param {number} [minYRatio]
+   * @returns {Promise<import('webdriverio').ChainablePromiseElement | null>}
+   */
+  async _findChooseRoomStickyButton(minYRatio = 0.78) {
+    const { height } = await this.driver.getWindowRect();
+    const minY = Math.round(height * minYRatio);
+    const candidates = await this.driver.$$(
+      'android=new UiSelector().textContains("Выбрать номер")',
+    );
+
+    /** @type {{ element: import('webdriverio').ChainablePromiseElement, y: number } | null} */
+    let best = null;
+
+    for (const element of candidates) {
+      if (!(await element.isDisplayed().catch(() => false))) {
+        continue;
+      }
+
+      const text = ((await element.getText().catch(() => '')) || '').toLowerCase();
+      if (!text.includes('выбрать номер') || text.includes('перел')) {
+        continue;
+      }
+
+      const location = await element.getLocation();
+      if (location.y < minY) {
+        continue;
+      }
+
+      if (!best || location.y > best.y) {
+        best = { element, y: location.y };
+      }
+    }
+
+    return best?.element ?? null;
+  }
+
+  /**
+   * @param {import('webdriverio').ChainablePromiseElement} element
+   * @returns {Promise<string | null>}
+   */
+  async _tapElementCenterIfChooseRoomSuccess(element) {
+    const location = await element.getLocation();
+    const size = await element.getSize();
+    const x = location.x + Math.round(size.width / 2);
+    const y = location.y + Math.round(size.height / 2);
+
+    await tapAtPixel(this.driver, x, y);
+    await idlePause(this.driver, 2000);
+
+    if (await this._isChooseRoomSuccess()) {
+      console.log(`[hotelCard] «Выбрать номер» @(${x},${y})`);
+      return `tap@(${x},${y})`;
+    }
+
+    return null;
+  }
+
+  /**
    * @returns {Promise<string | null>}
    */
   async tapChooseRoom() {
-    await this.scrollUntilText('Выбрать номер', 4);
-    const selector = await this._anyDisplayed(this.elements.chooseRoom, 5000);
-    if (!selector) {
-      return null;
+    await uiPause(this.driver, 'карточка — «Выбрать номер»');
+
+    const stickyButton = await this._findChooseRoomStickyButton(0.78);
+    if (stickyButton) {
+      const tap = await this._tapElementCenterIfChooseRoomSuccess(stickyButton);
+      if (tap) {
+        return tap;
+      }
     }
 
-    await this.click(selector);
-    console.log('[hotelCard] нажато «Выбрать номер»');
-    return selector;
+    const points = await ratioPoints(this.driver, tapCoordinateSets.chooseRoomButton.ratios);
+    for (const point of points) {
+      await tapAtPixel(this.driver, point.x, point.y);
+      await idlePause(this.driver, 2000);
+
+      if (await this._isChooseRoomSuccess()) {
+        console.log(
+          `[hotelCard] «Выбрать номер» @(${point.x},${point.y})${point.note ? ` — ${point.note}` : ''}`,
+        );
+        return `tap@(${point.x},${point.y})`;
+      }
+
+      console.log(`[hotelCard] @(${point.x},${point.y}) — экран не сменился`);
+    }
+
+    await this._scrollToCardBottom(4);
+
+    const scrolledButton = await this._findChooseRoomStickyButton(0.72);
+    if (scrolledButton) {
+      const tap = await this._tapElementCenterIfChooseRoomSuccess(scrolledButton);
+      if (tap) {
+        return tap;
+      }
+    }
+
+    const point = await tapUntilSuccess(
+      this.driver,
+      points,
+      async () => this._isChooseRoomSuccess(),
+      { pauseMs: 2000, logPrefix: '[hotelCard] «Выбрать номер»' },
+    );
+
+    return `tap@(${point.x},${point.y})`;
   }
 
   /**

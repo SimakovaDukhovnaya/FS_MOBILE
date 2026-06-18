@@ -47,8 +47,9 @@ async function telegramRequest(endPoint, init) {
 
 /**
  * @param {string} text
+ * @param {{ parseMode?: 'HTML' | null }} [options]
  */
-export async function sendTelegramMessage(text) {
+export async function sendTelegramMessage(text, options = {}) {
   if (!isTelegramEnabled()) {
     return null;
   }
@@ -56,7 +57,10 @@ export async function sendTelegramMessage(text) {
   const form = new FormData();
   form.append('chat_id', TELEGRAM_CHANNEL.chat_id);
   form.append('text', text.slice(0, 4096));
-  form.append('parse_mode', 'HTML');
+
+  if (options.parseMode !== null) {
+    form.append('parse_mode', options.parseMode ?? 'HTML');
+  }
 
   const result = await telegramRequest('sendMessage', { method: 'POST', body: form });
   console.log('[telegram] сообщение → Appium results');

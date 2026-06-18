@@ -12,13 +12,13 @@ export async function bootstrapToHome(driver = browser) {
   const home = new HomeScreen();
 
   await uiPause(driver, 'ждём экран локали');
-  await locale.waitForLoaded(45000);
+  await locale.waitForReady(45000);
   const continueTap = await locale.tapContinue();
   await locale.waitForDismissed(20000);
 
   await uiPause(driver, 'ждём онбординг');
-  await onboarding.waitForLoaded(30000);
-  const startTap = await onboarding.tapStart();
+  await onboarding.waitForReady(30000);
+  const startTap = await onboarding.completeOnboarding();
   await onboarding.waitForDismissed(20000);
 
   await uiPause(driver, 'ждём главный экран');

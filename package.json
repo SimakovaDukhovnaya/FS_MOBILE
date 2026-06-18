@@ -13,6 +13,7 @@
     "test:hotels:auth": "node scripts/run-wdio.js tests/search/search-results-hotels-auth.spec.js",
     "test:hotels:card": "node scripts/run-wdio.js tests/search/hotel-card-guest.spec.js",
     "test:tk657": "node scripts/run-wdio.js --ui tests/search/hotel-card-guest.spec.js",
+    "test:tourist-data": "node scripts/run-wdio.js --ui tests/search/tourist-data-guest.spec.js",
     "test:ui": "node scripts/run-ui.js tests/search/search-results-guest.spec.js",
     "test:ui:auth": "node scripts/run-ui.js tests/search/search-results-auth.spec.js",
     "setup:android": "bash scripts/setup-android.sh",
@@ -21,7 +22,11 @@
     "appium": "appium",
     "appium:doctor": "appium driver doctor uiautomator2",
     "device:list": "node scripts/device-list.js",
-    "telegram:test": "node scripts/telegram-test.js"
+    "probe": "node scripts/app-probe.js",
+    "probe:auth": "node scripts/probe-auth.js",
+    "telegram:test": "node scripts/telegram-test.js",
+    "testit:check": "node scripts/testit-check.js",
+    "testit:smoke": "LOG_LEVEL=info node scripts/testit-smoke.js"
   },
   "devDependencies": {
     "@wdio/appium-service": "^9.12.0",
@@ -32,6 +37,7 @@
     "appium": "^2.19.0",
     "appium-uiautomator2-driver": "^4.2.0",
     "dotenv": "^17.4.1",
+    "testit-adapter-mocha": "^4.1.3-TMS-5.7",
     "webdriverio": "^9.12.0"
   }
 }

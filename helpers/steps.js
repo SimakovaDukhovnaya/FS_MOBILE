@@ -1,4 +1,14 @@
+import { isTestItEnabled } from './testit.js';
+import {
+  formatTestItStepTitle,
+  runRecordedStep,
+} from './testit-steps.js';
 import { isUiMode } from './visual.js';
+
+/**
+ * @typedef {Object} StepOptions
+ * @property {number | 'precondition'} [testItStep] — номер шага для Test IT (0 = предусловие)
+ */
 
 /**
  * Выполняет шаг с подписью. При любой ошибке в сообщении будет префикс [подпись].
@@ -6,27 +16,42 @@ import { isUiMode } from './visual.js';
  * @template T
  * @param {string} label — что делаем на этом шаге
  * @param {() => Promise<T>} fn
+ * @param {StepOptions} [options]
  * @returns {Promise<T>}
  */
-export async function step(label, fn) {
-  if (isUiMode()) {
-    console.log(`\n[step] ${label}`);
-  }
+export async function step(label, fn, options = {}) {
+  const recordInTestIt =
+    isTestItEnabled() && options.testItStep !== undefined;
+  const displayLabel = recordInTestIt
+    ? formatTestItStepTitle(label, options.testItStep)
+    : label;
 
-  try {
-    const result = await fn();
-
+  const execute = async () => {
     if (isUiMode()) {
-      console.log(`[step] ✓ ${label}`);
+      console.log(`\n[step] ${displayLabel}`);
     }
 
-    return result;
-  } catch (error) {
-    if (isUiMode()) {
-      console.log(`[step] ✗ ${label}`);
+    try {
+      const result = await fn();
+
+      if (isUiMode()) {
+        console.log(`[step] ✓ ${displayLabel}`);
+      }
+
+      return result;
+    } catch (error) {
+      if (isUiMode()) {
+        console.log(`[step] ✗ ${displayLabel}`);
+      }
+      throw wrapError(label, error);
     }
-    throw wrapError(label, error);
+  };
+
+  if (recordInTestIt) {
+    return runRecordedStep(displayLabel, execute);
   }
+
+  return execute();
 }
 
 /**

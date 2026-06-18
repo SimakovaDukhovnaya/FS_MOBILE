@@ -78,6 +78,38 @@ export async function swipeUp(driver, options = {}) {
 }
 
 /**
+ * Свайп сверху вниз — прокрутка контента вверх (к началу экрана).
+ *
+ * @param {import('webdriverio').Browser} driver
+ * @param {{ startY?: number, endY?: number, x?: number, duration?: number }} [options]
+ */
+export async function swipeDown(driver, options = {}) {
+  const { startY = 0.28, endY = 0.78, x = 0.5, duration = 700 } = options;
+  const { width, height } = await driver.getWindowRect();
+  const xPos = Math.round(width * x);
+  const yStart = Math.round(height * startY);
+  const yEnd = Math.round(height * endY);
+
+  await driver.performActions([
+    {
+      type: 'pointer',
+      id: 'finger1',
+      parameters: { pointerType: 'touch' },
+      actions: [
+        { type: 'pointerMove', duration: 0, x: xPos, y: yStart },
+        { type: 'pointerDown', button: 0 },
+        { type: 'pause', duration: 120 },
+        { type: 'pointerMove', duration, x: xPos, y: yEnd },
+        { type: 'pointerUp', button: 0 },
+      ],
+    },
+  ]);
+  await driver.releaseActions();
+
+  return { x: xPos, yStart, yEnd, width, height };
+}
+
+/**
  * Свайп по вертикальному календарю (модал «Когда?»).
  * Начало выше блока «±1 ночь» / «±2 ночи», иначе жмёт кнопки вместо скролла.
  *
