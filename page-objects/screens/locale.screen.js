@@ -4,6 +4,9 @@ import { ratioPoints } from '../../helpers/tap-fallbacks.js';
 import { uiPause } from '../../helpers/visual.js';
 import { BaseScreen } from '../base.screen.js';
 
+/** Отступ sticky-кнопки от нижнего края окна (px). */
+const BOTTOM_STICKY_OFFSETS = [56, 72, 96, 120, 140, 168];
+
 const CONTINUE_LABEL = 'Продолжить';
 
 /**
@@ -24,23 +27,19 @@ export class LocaleScreen extends BaseScreen {
   /**
    * @param {number} [timeout]
    */
-  async waitForReady(timeout = 90000) {
+  async waitForReady(timeout = 120000) {
     if (await this.isDismissed()) {
       console.log('[locale] экран локали уже пройден');
       return;
     }
 
-    const loader = await this.$(this.elements.loader);
+    await this._waitUntilInteractable(timeout);
 
-    try {
-      if (await loader.isDisplayed().catch(() => false)) {
-        await loader.waitForDisplayed({ reverse: true, timeout });
-      }
-    } catch {
-      // лоадер мог не появиться
+    if (await this.isDismissed()) {
+      console.log('[locale] экран локали уже пройден (после ожидания загрузки)');
+      return;
     }
 
-    await this.driver.pause(3000);
     console.log('[locale] готов к тапу «Продолжить»');
   }
 
@@ -82,12 +81,117 @@ export class LocaleScreen extends BaseScreen {
   }
 
   /**
+   * Ждём, пока лоадер исчезнет или экран локали уже пройден. При зависании — один перезапуск app.
+   *
+   * @param {number} timeout
+   */
+  async _waitUntilInteractable(timeout) {
+    const loader = await this.$(this.elements.loader);
+    let restarted = false;
+    const deadline = Date.now() + timeout;
+
+    while (Date.now() < deadline) {
+      if (await this.isDismissed()) {
+        return;
+      }
+
+      if (!(await loader.isDisplayed().catch(() => false))) {
+        return;
+      }
+
+      if (!restarted && Date.now() > deadline - timeout / 2) {
+        restarted = true;
+        await this._restartApp();
+        await this.driver.pause(3000);
+        continue;
+      }
+
+      await this.driver.pause(500);
+    }
+
+    if (await loader.isDisplayed().catch(() => false)) {
+      const hint = await this._pageSourceHint();
+      throw new Error(`Приложение зависло на лоадере (hint: ${hint})`);
+    }
+  }
+
+  async _restartApp() {
+    const packageName = process.env.APP_PACKAGE || 'com.tui.fstravel';
+    console.log(`[locale] лоадер завис — перезапуск ${packageName}`);
+    await this.driver.terminateApp(packageName);
+    await this.driver.activateApp(packageName);
+  }
+
+  /**
+   * @returns {Promise<Array<{ x: number, y: number, note?: string }>>}
+   */
+  async _continueTapPoints() {
+    const { width, height } = await this.driver.getWindowRect();
+    const ratioBased = await ratioPoints(this.driver, tapCoordinateSets.localeContinue.ratios);
+    const bottomBased = BOTTOM_STICKY_OFFSETS.map((offset) => ({
+      x: Math.round(width * 0.5),
+      y: height - offset,
+      note: `${offset}px от низа (h=${height})`,
+    }));
+
+    /** @type {Map<string, { x: number, y: number, note?: string }>} */
+    const unique = new Map();
+
+    for (const point of [...ratioBased, ...bottomBased]) {
+      unique.set(`${point.x},${point.y}`, point);
+    }
+
+    return [...unique.values()];
+  }
+
+  /**
+   * @returns {Promise<string>}
+   */
+  async _pageSourceHint() {
+    try {
+      const source = (await this.driver.getPageSource()).toLowerCase();
+      const hints = [];
+
+      if (source.includes('progressbar')) {
+        hints.push('loader');
+      }
+      if (source.includes('начать')) {
+        hints.push('onboarding');
+      }
+      if (source.includes('найти тур') || source.includes('куда летим')) {
+        hints.push('home');
+      }
+
+      return hints.length ? hints.join(',') : 'rn-empty';
+    } catch {
+      return 'unavailable';
+    }
+  }
+
+  /**
+   * @param {number} x
+   * @param {number} y
+   */
+  async _adbTap(x, y) {
+    await this.driver.execute('mobile: shell', {
+      command: 'input',
+      args: ['tap', String(x), String(y)],
+    });
+  }
+
+  /**
    * @param {number} [timeout]
    * @returns {Promise<string>}
    */
   async tapContinue(timeout = 15000) {
     if (await this.isDismissed()) {
       console.log('[locale] «Продолжить» — экран локали уже пройден');
+      return 'already-dismissed';
+    }
+
+    await this._waitUntilInteractable(60000);
+
+    if (await this.isDismissed()) {
       return 'already-dismissed';
     }
 
@@ -100,11 +204,13 @@ export class LocaleScreen extends BaseScreen {
       return textSelector;
     }
 
-    const points = await ratioPoints(this.driver, tapCoordinateSets.localeContinue.ratios);
+    const points = await this._continueTapPoints();
 
     for (const point of points) {
       await tapAtPixel(this.driver, point.x, point.y);
-      console.log(`[locale] тап «Продолжить» @(${point.x},${point.y})`);
+      console.log(
+        `[locale] тап «Продолжить» @(${point.x},${point.y})${point.note ? ` — ${point.note}` : ''}`,
+      );
 
       try {
         await this._waitDismissedAfterTap(`@(${point.x},${point.y})${point.note ? ` — ${point.note}` : ''}`);
@@ -114,7 +220,19 @@ export class LocaleScreen extends BaseScreen {
       }
     }
 
-    throw new Error('Не удалось нажать «Продолжить» — экран локали не закрылся');
+    for (const point of points.slice(0, 3)) {
+      try {
+        await this._adbTap(point.x, point.y);
+        console.log(`[locale] adb tap «Продолжить» @(${point.x},${point.y})`);
+        await this._waitDismissedAfterTap(`adb@(${point.x},${point.y})`);
+        return `adb@(${point.x},${point.y})`;
+      } catch {
+        console.log(`[locale] adb @(${point.x},${point.y}) — экран локали не закрылся`);
+      }
+    }
+
+    const hint = await this._pageSourceHint();
+    throw new Error(`Не удалось нажать «Продолжить» — экран локали не закрылся (hint: ${hint})`);
   }
 
   /**
@@ -122,7 +240,7 @@ export class LocaleScreen extends BaseScreen {
    */
   async _waitDismissedAfterTap(note) {
     await this.driver.waitUntil(async () => this.isDismissed(), {
-      timeout: 15000,
+      timeout: 30000,
       interval: 500,
       timeoutMsg: 'Экран локали не закрылся после «Продолжить»',
     });

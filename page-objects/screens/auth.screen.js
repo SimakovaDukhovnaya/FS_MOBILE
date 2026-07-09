@@ -69,13 +69,39 @@ export class AuthScreen extends BaseScreen {
   /**
    * @param {string} selector
    * @param {string} value
+   * @param {{ secure?: boolean }} [options]
    */
-  async _fillField(selector, value) {
+  async _fillField(selector, value, options = {}) {
+    const { secure = false } = options;
     await this.click(selector);
     const element = await this.$(selector);
     await element.clearValue();
     await element.setValue(value);
-    await this.driver.pause(400);
+
+    await this.driver.waitUntil(
+      async () => {
+        if (!(await element.isDisplayed().catch(() => false))) {
+          return false;
+        }
+
+        if (secure) {
+          const text = await element.getText().catch(() => '');
+          const attrText = await element.getAttribute('text').catch(() => '');
+          return text.length > 0 || attrText.length > 0;
+        }
+
+        const text = await element.getText().catch(() => '');
+        const current = text || (await element.getValue().catch(() => ''));
+        return String(current).includes(value);
+      },
+      {
+        timeout: 5000,
+        interval: 300,
+        timeoutMsg: secure
+          ? 'Пароль не принят полем ввода'
+          : `Текст «${value}» не отображается в поле после ввода`,
+      },
+    );
   }
 
   /**
@@ -89,7 +115,7 @@ export class AuthScreen extends BaseScreen {
    * @param {string} password
    */
   async fillPassword(password) {
-    await this._fillField(this.elements.passwordInput, password);
+    await this._fillField(this.elements.passwordInput, password, { secure: true });
     await this.hideKeyboardIfVisible();
   }
 
@@ -120,12 +146,25 @@ export class AuthScreen extends BaseScreen {
 
   async tapLogin() {
     await this.tapLoginOnce();
-    await this.driver.pause(2500);
+
+    try {
+      await this.driver.waitUntil(async () => !(await this.isLoginModalVisible()), {
+        timeout: 15000,
+        interval: 500,
+      });
+      return;
+    } catch {
+      // модалка ещё открыта
+    }
 
     if (await this.isLoginModalVisible()) {
       console.log('[auth] модалка ещё открыта — повторный тап «Войти»');
       await this.tapLoginOnce();
-      await this.driver.pause(2500);
+      await this.driver.waitUntil(async () => !(await this.isLoginModalVisible()), {
+        timeout: 15000,
+        interval: 500,
+        timeoutMsg: 'Модалка «Вход» не закрылась после «Войти»',
+      });
     }
   }
 

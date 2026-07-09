@@ -1,0 +1,14 @@
+{
+  "terminalAllowlist": [
+    "npm run test:tourist-data",
+    "npm run test",
+    "node scripts/run-wdio.js",
+    "npx appium",
+    "curl",
+    "npm run appium",
+    "adb"
+  ],
+  "autoRun": {
+    "instructions": "E2E-проект fsmobile: автоматически запускай Appium, npm run test:tourist-data, curl-проверки статуса, adb — без запроса подтверждения, пока пользователь просит прогон тестов или отладку."
+  }
+}

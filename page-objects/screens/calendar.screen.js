@@ -97,7 +97,14 @@ export class CalendarScreen extends BaseScreen {
     await uiPause(this.driver, `тапаем ${targetLabel}`);
 
     const dayTap = await this.tapDateInMonth(targetDate);
-    await this.waitForDateInFooter(targetDate);
+
+    try {
+      await this.waitForDateInFooter(targetDate);
+    } catch {
+      console.warn(`[calendar] футер не показал ${targetLabel} — повторный тап даты`);
+      await this.tapDateInMonth(targetDate);
+      await this.waitForDateInFooter(targetDate, 10000);
+    }
 
     await uiPause(this.driver, 'дата выбрана — «Применить»');
     await this.tapApply();

@@ -1,5 +1,6 @@
 import { AuthScreen } from '../../page-objects/screens/auth.screen.js';
 import { getTestUserCredentials } from '../test-user.js';
+import { waitForState, waitForStateOrTimeout } from '../wait-for-state.js';
 import { uiPause } from '../visual.js';
 
 /**
@@ -18,12 +19,20 @@ export async function loginIfAuthModalVisible(driver, options = {}) {
       const { email, password } = getTestUserCredentials();
       await uiPause(driver, 'модалка «Вход» — email и пароль');
       await auth.loginWithEmail({ email, password });
+      await waitForState(driver, async () => !(await auth.isLoginModalVisible()), {
+        timeout: 30000,
+        interval: 500,
+        label: 'закрытия модалки «Вход» после авторизации',
+      });
       console.log('[openTouristData] авторизация в модалке «Вход»');
       return '~loginButton';
     }
 
     if (attempt < attempts - 1) {
-      await driver.pause(1500);
+      await waitForStateOrTimeout(driver, async () => auth.isLoginModalVisible(), {
+        timeout: 3000,
+        interval: 500,
+      });
     }
   }
 

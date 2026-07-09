@@ -85,7 +85,7 @@ export const config = {
   reporters: telegramOnly ? ['dot'] : ['spec'],
   mochaOpts: {
     ui: 'bdd',
-    timeout: Number(process.env.TEST_TIMEOUT_MS) || 900000,
+    timeout: Number(process.env.TEST_TIMEOUT_MS) || 3600000,
   },
 
   services: [

@@ -190,7 +190,14 @@ export function isPackageInstalled(packageName, udid) {
   }
 
   const result = runAdb(args);
-  return (result.stdout || '').includes(`package:${packageName}`);
+  const stdout = (result.stdout || '').trim();
+
+  if (result.status !== 0 || !stdout) {
+    return false;
+  }
+
+  // pm path → package:/data/app/.../com.tui.fstravel-xxx/base.apk (не package:com.tui.fstravel)
+  return stdout.startsWith('package:') && stdout.includes(`/${packageName}`);
 }
 
 /**

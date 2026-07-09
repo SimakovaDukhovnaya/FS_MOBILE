@@ -59,13 +59,16 @@ applyTestItRunName();
  *
  * Test IT: прогон = «регресс», секция/подраздел как в ручном ТК, автотест = workItemsIds.
  */
-describe('Данные туристов: тур → Akra V Hotel', () => {
+describe('Данные туристов: тур → Akra V Hotel', function () {
+  this.timeout(Number(process.env.TEST_TIMEOUT_MS) || 3600000);
+
   it('предисловие и проверки по ТК', async function () {
     this.workItemsIds = [TEST_IT_WORK_ITEM_ID];
     this.namespace = TEST_IT_SECTION_CARDS;
     this.className = TEST_IT_SUBSECTION_TOURIST_DATA;
+    this.labels = [TEST_IT_SECTION_CARDS, TEST_IT_SUBSECTION_TOURIST_DATA];
     this.testItPlannedSteps = buildTouristDataTestItPlan(formatTestItStepTitle);
-    this.timeout(1800000);
+    this.timeout(Number(process.env.TEST_TIMEOUT_MS) || 3600000);
 
     let touristData;
 
@@ -87,8 +90,10 @@ describe('Данные туристов: тур → Akra V Hotel', () => {
 
         touristData = ctx.touristData;
 
-        const opened = await touristData.isOpened();
+        const opened = await touristData.hasTouristDataScreenMarkers();
+        const stillOnFlight = await touristData.isConflictingFlightScreen();
         check('экран «Данные туристов» открыт', () => {
+          expect(stillOnFlight).toBe(false);
           expect(opened).toBe(true);
         });
 

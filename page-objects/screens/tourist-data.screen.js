@@ -1,6 +1,7 @@
 import { tapCoordinateSets } from '../../config/tap-coordinates.js';
 import { tapAtPixel, swipeDown, swipeUp } from '../../helpers/gestures.js';
 import { ratioPoints } from '../../helpers/tap-fallbacks.js';
+import { waitForState } from '../../helpers/wait-for-state.js';
 import { idlePause, uiPause } from '../../helpers/visual.js';
 import { BaseScreen } from '../base.screen.js';
 
@@ -8,6 +9,12 @@ import { BaseScreen } from '../base.screen.js';
  * Экран «Данные туристов» при бронировании тура.
  */
 export class TouristDataScreen extends BaseScreen {
+  constructor() {
+    super();
+    /** Инвиз/серый overlay — только при первом входе на «Данные туристов». */
+    this._firstEntryOverlayHandled = false;
+  }
+
   get elements() {
     return {
       closeButton: [
@@ -173,24 +180,66 @@ export class TouristDataScreen extends BaseScreen {
   }
 
   /**
+   * Экран «Выберите перелёт» или кнопка proceed — значит «Данные туристов» ещё не открыты.
+   *
    * @returns {Promise<boolean>}
    */
-  async isOpened() {
-    if (await this.isDisplayed(this.elements.title, 2000)) {
-      return true;
-    }
-
-    const hasTitleLike = await this.isDisplayed(this.elements.titleContains, 1500);
-    if (!hasTitleLike) {
+  async isConflictingFlightScreen() {
+    const hasExactTitle = await this.isDisplayed(this.elements.title, 800);
+    const hasTabOnline = await this.isDisplayed(this.elements.tabOnline, 800);
+    if (hasExactTitle && hasTabOnline) {
       return false;
     }
 
-    // Не путать с кнопкой «Перейти к данным туристов» на экране перелёта
-    return (
-      (await this._anyDisplayed(this.elements.orderDetailsLink, 1500)) !== null ||
-      (await this.isDisplayed(this.elements.adultLabel, 1500)) ||
-      (await this.isDisplayed(this.elements.tabOnline, 1500))
-    );
+    if (await this.hasTouristDataInPageSource()) {
+      return false;
+    }
+
+    const { FlightSelectScreen } = await import('./flight-select.screen.js');
+    const flightSelect = new FlightSelectScreen();
+
+    return (await flightSelect.isFlightScreen()) || (await flightSelect.isProceedVisible());
+  }
+
+  /**
+   * Fallback через page source, если a11y ещё не отдал элементы.
+   *
+   * @returns {Promise<boolean>}
+   */
+  async hasTouristDataInPageSource() {
+    if (await this.isConflictingFlightScreen()) {
+      return false;
+    }
+
+    const source = (await this.driver.getPageSource()).toLowerCase();
+    return source.includes('данные туристов') && source.includes('онлайн');
+  }
+
+  /**
+   * Реальный экран «Данные туристов» (не кнопка proceed и не «Выберите перелёт»).
+   *
+   * @returns {Promise<boolean>}
+   */
+  async hasTouristDataScreenMarkers() {
+    if (await this.isConflictingFlightScreen()) {
+      return false;
+    }
+
+    const hasExactTitle = await this.isDisplayed(this.elements.title, 1500);
+    const hasTabOnline = await this.isDisplayed(this.elements.tabOnline, 1500);
+
+    if (hasExactTitle && hasTabOnline) {
+      return true;
+    }
+
+    return await this.hasTouristDataInPageSource();
+  }
+
+  /**
+   * @returns {Promise<boolean>}
+   */
+  async isOpened() {
+    return await this.hasTouristDataScreenMarkers();
   }
 
   /**
@@ -255,12 +304,21 @@ export class TouristDataScreen extends BaseScreen {
    * @returns {Promise<string | null>}
    */
   async dismissOnboardingOverlay() {
+    if (this._firstEntryOverlayHandled) {
+      return null;
+    }
+
+    if (await this.isConflictingFlightScreen()) {
+      console.warn('[touristData] overlay пропущен — всё ещё экран «Выберите перелёт»');
+      return null;
+    }
+
     if (!(await this.isOpened())) {
       return null;
     }
 
     if (!(await this._needsOverlayWake())) {
-      console.log('[touristData] overlay не нужен — форма доступна');
+      this._firstEntryOverlayHandled = true;
       return null;
     }
 
@@ -270,18 +328,41 @@ export class TouristDataScreen extends BaseScreen {
 
     for (const point of points) {
       await tapAtPixel(this.driver, point.x, point.y);
-      await idlePause(this.driver, 800);
 
-      if (!(await this._needsOverlayWake())) {
+      try {
+        await waitForState(this.driver, async () => !(await this._needsOverlayWake()), {
+          timeout: 5000,
+          interval: 400,
+          label: 'доступности формы после закрытия overlay',
+        });
+        this._firstEntryOverlayHandled = true;
         console.log(
           `[touristData] overlay закрыт @(${point.x},${point.y})${point.note ? ` — ${point.note}` : ''}`,
         );
         return `tap@(${point.x},${point.y})`;
+      } catch {
+        // следующая точка
       }
     }
 
     console.warn('[touristData] overlay: форма всё ещё недоступна после тапов');
     return null;
+  }
+
+  /**
+   * Повторный вход на «Данные туристов» (шаги 7, 11…) — без overlay, короткое ожидание формы.
+   *
+   * @param {number} [timeout]
+   */
+  async waitForFormAfterReturn(timeout = 45000) {
+    await this.driver.waitUntil(
+      async () => (await this.isOpened()) && (await this.isOnTouristDataForm()),
+      {
+        timeout,
+        interval: 600,
+        timeoutMsg: 'После повторного proceed форма «Данные туристов» не стала доступна',
+      },
+    );
   }
 
   /**
@@ -366,6 +447,10 @@ export class TouristDataScreen extends BaseScreen {
    * @returns {Promise<boolean>}
    */
   async isOnTouristDataForm() {
+    if (await this.isConflictingFlightScreen()) {
+      return false;
+    }
+
     if (await this.isFavoriteModalVisible()) {
       return false;
     }
@@ -829,38 +914,48 @@ export class TouristDataScreen extends BaseScreen {
   }
 
   /**
+   * Экран открыт и форма доступна для взаимодействия.
+   *
    * @param {number} [timeout]
    */
-  async waitForOpened(timeout = 90000) {
+  async waitForFormReady(timeout = 60000) {
     const loader = await this.$(this.elements.loader);
     try {
       if (await loader.isDisplayed().catch(() => false)) {
-        await loader.waitForDisplayed({ reverse: true, timeout: Math.min(timeout, 60000) });
+        await loader.waitForDisplayed({ reverse: true, timeout: Math.min(timeout, 30000) });
       }
     } catch {
       // без лоадера
     }
 
-    const deadline = Date.now() + timeout;
+    await waitForState(
+      this.driver,
+      async () => {
+        if (await this.isConflictingFlightScreen()) {
+          throw new Error(
+            'Ожидался экран «Данные туристов», но открыт «Выберите перелёт» — proceed не выполнен',
+          );
+        }
 
-    while (Date.now() < deadline) {
-      if (await this.isOpened()) {
-        break;
-      }
+        return (await this.isOpened()) && (await this.isOnTouristDataForm());
+      },
+      {
+        timeout,
+        interval: 500,
+        label: 'готовности формы «Данные туристов»',
+      },
+    );
 
-      if (await this._needsOverlayWake()) {
-        await this._tapOverlayWakePoint();
-      }
+    console.log('[touristData] форма «Данные туристов» доступна');
+  }
 
-      await idlePause(this.driver, 1200);
-    }
-
-    if (!(await this.isOpened())) {
-      throw new Error('Экран «Данные туристов» не открылся');
-    }
-
+  /**
+   * @param {number} [timeout]
+   * @deprecated используйте waitForFormReady
+   */
+  async waitForOpened(timeout = 60000) {
+    await this.waitForFormReady(timeout);
     await this.dismissOnboardingOverlay();
-
     console.log('[touristData] экран «Данные туристов» открыт');
   }
 

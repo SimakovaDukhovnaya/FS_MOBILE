@@ -25,7 +25,6 @@ async function assertReturnViaFlightProceed(touristData) {
   if (await touristData.isFavoriteModalVisible()) {
     await touristData.dismissFavoriteModalKeepForm();
   }
-  await touristData.dismissOnboardingOverlay();
 
   const opened = await touristData.isOpened();
   const onForm = await touristData.isOnTouristDataForm();
@@ -50,10 +49,6 @@ export async function checkTouristDataAdult1DocumentBlock(touristData) {
   await step(
     'Проверить блок «Взрослый 1» – Отображается блок туриста «Взрослый 1» и блок загрузки скана или фото документа',
     async () => {
-      if (!(await touristData.isOnTouristDataForm())) {
-        await touristData.dismissOnboardingOverlay();
-      }
-
       const state = await touristData.getAdult1BlockState();
 
       check('отображается блок «Взрослый 1»', () => {
@@ -263,7 +258,6 @@ export async function checkTouristDataCloseOpensFavoriteModal(touristData) {
       if (await touristData.isFavoriteModalVisible()) {
         await touristData.tapFavoriteModalCancel();
         await proceedFromFlightSelectToTouristData(touristData.driver, new FlightSelectScreen());
-        await touristData.dismissOnboardingOverlay();
       }
 
       if (!(await touristData.isOrderSummaryExpanded())) {

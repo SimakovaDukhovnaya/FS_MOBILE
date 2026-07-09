@@ -5,7 +5,7 @@ import { check, step } from '../steps.js';
  */
 async function ensureOnTouristForm(touristData) {
   if (!(await touristData.isOnTouristDataForm())) {
-    await touristData.dismissOnboardingOverlay();
+    throw new Error('Ожидался экран заполнения «Данные туристов»');
   }
 }
 

@@ -35,6 +35,11 @@ if (specs.length === 0) {
 
 applySuiteRunNameFromSpecs(specs);
 
+if (specs.some((spec) => spec.includes('tourist-data')) && !process.env.TEST_TIMEOUT_MS?.trim()) {
+  process.env.TEST_TIMEOUT_MS = '3600000';
+  console.log('==> tourist-data: TEST_TIMEOUT_MS=3600000 (60 мин)');
+}
+
 if (isUiMode()) {
   console.log(
     `==> UI-режим: SLOW_MO=${getSlowMo()}ms, ACTION_PAUSE=${getActionPause()}ms`

@@ -114,9 +114,13 @@ export function mergePlannedStepResults(plannedTitles, executedResults) {
       return executed;
     }
 
+    const now = new Date();
     return {
       title,
       outcome: 'Skipped',
+      startedOn: now,
+      completedOn: now,
+      duration: 0,
     };
   });
 }

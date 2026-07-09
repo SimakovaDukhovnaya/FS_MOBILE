@@ -1,7 +1,8 @@
 import { tapAtPixel } from '../../helpers/gestures.js';
 import { tapCoordinateSets } from '../../config/tap-coordinates.js';
 import { ratioPoints } from '../../helpers/tap-fallbacks.js';
-import { idlePause, uiPause } from '../../helpers/visual.js';
+import { waitForState } from '../../helpers/wait-for-state.js';
+import { uiPause } from '../../helpers/visual.js';
 import { BaseScreen } from '../base.screen.js';
 
 /**
@@ -104,7 +105,22 @@ export class FlightSelectScreen extends BaseScreen {
   /**
    * @returns {Promise<boolean>}
    */
+  async _isProceedInPageSource() {
+    const source = (await this.driver.getPageSource()).toLowerCase();
+    return source.includes('данным турист') || source.includes('перейти к данным');
+  }
+
+  /**
+   * @returns {Promise<boolean>}
+   */
   async isProceedVisible() {
+    const { TouristDataScreen } = await import('./tourist-data.screen.js');
+    const touristData = new TouristDataScreen();
+
+    if (await touristData.isDisplayed(touristData.elements.title, 800)) {
+      return false;
+    }
+
     return (await this._anyDisplayed(this.elements.proceedButton, 1500)) !== null;
   }
 
@@ -182,15 +198,17 @@ export class FlightSelectScreen extends BaseScreen {
 
     console.log('[flightSelect] ждём кнопку «Перейти к данным туристов»…');
 
-    await this.driver.waitUntil(async () => this.isProceedVisible(), {
-      timeout,
-      interval: 2000,
-      timeoutMsg:
-        'Экран «Выберите перелёт» не загрузился — кнопка «Перейти к данным туристов» не появилась',
-    });
+    await this.driver.waitUntil(
+      async () => (await this.isProceedVisible()) || (await this._isProceedInPageSource()),
+      {
+        timeout,
+        interval: 1000,
+        timeoutMsg:
+          'Экран «Выберите перелёт» не загрузился — кнопка «Перейти к данным туристов» не появилась',
+      },
+    );
 
-    await idlePause(this.driver, 1500);
-    console.log('[flightSelect] экран перелёта загружен');
+    console.log('[flightSelect] экран перелёта загружен — заголовок и proceed видны');
   }
 
   /**
@@ -210,34 +228,134 @@ export class FlightSelectScreen extends BaseScreen {
   }
 
   /**
-   * @returns {Promise<string>}
+   * Proceed реально сработал — auth, «Данные туристов» или уход с экрана перелёта.
+   *
+   * @returns {Promise<boolean>}
    */
-  async tapProceedToTouristData() {
-    if (!(await this.isFlightScreenReady())) {
-      await this.waitForLoaded(180000);
-    } else {
-      await idlePause(this.driver, 1500);
+  async _confirmProceedSuccess() {
+    const { AuthScreen } = await import('./auth.screen.js');
+    const { TouristDataScreen } = await import('./tourist-data.screen.js');
+    const auth = new AuthScreen();
+    const touristData = new TouristDataScreen();
+
+    if (await auth.isLoginModalVisible()) {
+      return true;
+    }
+
+    if (await touristData.hasTouristDataScreenMarkers()) {
+      return true;
+    }
+
+    if (!(await this.isFlightScreen())) {
+      return true;
+    }
+
+    const proceedVisible = await this.isProceedVisible();
+    if (proceedVisible) {
+      return false;
+    }
+
+    const loader = await this.$(this.elements.loader);
+    if (await loader.isDisplayed().catch(() => false)) {
+      return true;
+    }
+
+    for (const selector of this.elements.loadingTitle) {
+      if (await this.isDisplayed(selector, 500)) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  /**
+   * @returns {Promise<boolean>}
+   */
+  async _waitForProceedReaction() {
+    try {
+      await waitForState(this.driver, async () => this._confirmProceedSuccess(), {
+        timeout: 30000,
+        interval: 500,
+        label: 'реакции на proceed (auth / «Данные туристов» / уход с перелёта)',
+      });
+      return await this._confirmProceedSuccess();
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * @param {string} selector
+   * @returns {Promise<boolean>}
+   */
+  async _tapProceedSelector(selector) {
+    const element = await this.$(selector);
+    await element.waitForDisplayed({ timeout: 8000 });
+
+    try {
+      await element.scrollIntoView();
+    } catch {
+      // элемент уже виден
     }
 
     await uiPause(this.driver, '«Перейти к данным туристов»');
+    await element.click();
+
+    const slowMo = (await import('../../helpers/visual.js')).getSlowMo();
+    if (slowMo > 0) {
+      await this.driver.pause(slowMo);
+    }
+
+    console.log(`[flightSelect] тап «Перейти к данным туристов»: ${selector}`);
+    return this._waitForProceedReaction();
+  }
+
+  /**
+   * @param {string} selector
+   * @returns {Promise<boolean>}
+   */
+  async _tapProceedElementCenter(selector) {
+    const element = await this.$(selector);
+    await element.waitForDisplayed({ timeout: 8000 });
+
+    const { x, y } = await element.getLocation();
+    const { width, height } = await element.getSize();
+    const centerX = Math.round(x + width / 2);
+    const centerY = Math.round(y + height / 2);
+
+    await tapAtPixel(this.driver, centerX, centerY);
+    console.log(`[flightSelect] тап proceed центр элемента @(${centerX},${centerY})`);
+    return this._waitForProceedReaction();
+  }
+
+  /**
+   * Тап proceed + проверка результата. Возвращает null, если экран не изменился.
+   *
+   * @returns {Promise<string | null>}
+   */
+  async tapProceedToTouristData() {
+    if (!(await this.isFlightScreenReady())) {
+      await this.waitForLoaded(120000);
+    }
 
     const selector = await this._anyDisplayed(this.elements.proceedButton, 8000);
     if (selector) {
-      await this.click(selector);
-      console.log(`[flightSelect] тап «Перейти к данным туристов»: ${selector}`);
-      return selector;
+      if (await this._tapProceedSelector(selector)) {
+        return selector;
+      }
+
+      console.warn('[flightSelect] click по selector не сработал — центр элемента');
+      if (await this._tapProceedElementCenter(selector)) {
+        return `${selector}@center`;
+      }
     }
 
+    console.warn('[flightSelect] selector proceed не сработал — координаты');
     for (const point of await ratioPoints(this.driver, this.proceedButtonRatios)) {
       await tapAtPixel(this.driver, point.x, point.y);
-      await idlePause(this.driver, 2000);
 
-      const { AuthScreen } = await import('./auth.screen.js');
-      const { TouristDataScreen } = await import('./tourist-data.screen.js');
-      const auth = new AuthScreen();
-      const touristData = new TouristDataScreen();
-
-      if ((await auth.isLoginModalVisible()) || (await touristData.isOnTouristDataForm())) {
+      if (await this._waitForProceedReaction()) {
         console.log(
           `[flightSelect] «Перейти к данным туристов» @(${point.x},${point.y})${point.note ? ` — ${point.note}` : ''}`,
         );
@@ -245,6 +363,7 @@ export class FlightSelectScreen extends BaseScreen {
       }
     }
 
-    throw new Error('Кнопка «Перейти к данным туристов» не найдена');
+    console.warn('[flightSelect] proceed не изменил экран');
+    return null;
   }
 }
